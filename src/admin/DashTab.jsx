@@ -184,12 +184,7 @@ export default function DashTab({ user, onNavigateTab }) {
         action_url: isApproved ? null : adminPhone,
         sent_by: (await supabase.auth.getUser()).data.user?.id,
       })
-      notifyClientPush({
-        clientId: req.client.id,
-        title:    notifTitle,
-        body:     notifBody,
-        tag:      `booking-${req.id}`,
-      })
+      // Push notification is now handled automatically by DB trigger (migration 026)
     }
 
     setRequests(prev => prev.filter(r => r.id !== id))

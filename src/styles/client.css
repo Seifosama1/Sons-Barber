@@ -2240,3 +2240,26 @@
   justify-content: center;
   padding: 1rem;
 }
+
+/* ── bp-like-btn used in BarberProfileViewModal ── */
+.bp-like-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: transform 0.15s ease, background 0.15s ease;
+  flex-shrink: 0;
+}
+.bp-like-btn:hover { background: rgba(201, 168, 76, 0.08); }
+.bp-like-btn.animating svg {
+  animation: heartPulse 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes heartPulse {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.4); }
+  100% { transform: scale(1); }
+}
