@@ -43,11 +43,8 @@ jobs:
           VITE_SUPABASE_SERVICE_KEY: ${{ secrets.VITE_SUPABASE_SERVICE_KEY }}
           VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
 
-      - name: Initialize & Sync Capacitor
-        run: |
-          npx cap init "Sons Barber" "app.sonsbarber.app" --web-dir=dist 2>/dev/null || true
-          npx cap add android 2>/dev/null || true
-          npx cap sync android
+      - name: Sync Capacitor with built web assets
+        run: npx cap sync android
 
       - name: Copy google-services.json to Android app folder
         run: |
