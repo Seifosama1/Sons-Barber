@@ -2,16 +2,12 @@
  * Notification text helper — returns title/body in the client's preferred language.
  * Fetches the client's lang from profiles, defaults to 'ar'.
  */
-import { supabase } from './supabase'
+import { serviceSelect } from './serviceDb'
 
 async function getClientLang(clientId) {
   if (!clientId) return 'ar'
-  const { data } = await supabase
-    .from('profiles')
-    .select('lang')
-    .eq('id', clientId)
-    .single()
-  return data?.lang || 'ar'
+  const { data } = await serviceSelect(`profiles?select=lang&id=eq.${encodeURIComponent(clientId)}`)
+  return data?.[0]?.lang || 'ar'
 }
 
 export async function bookingApprovedText(clientId, barberName) {
