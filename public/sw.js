@@ -1,5 +1,5 @@
-const CACHE_NAME = 'sons-barber-static-v3';
-const DATA_CACHE_NAME = 'sons-barber-data-v3';
+const CACHE_NAME = 'sons-barber-static-v4';
+const DATA_CACHE_NAME = 'sons-barber-data-v4';
 
 // Only cache immutable media and offline fallback assets
 const ASSETS_TO_CACHE = [
@@ -73,7 +73,10 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.match(event.request))
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          return cached || Response.error();
+        })
     );
     return;
   }
