@@ -21,9 +21,6 @@ export function useRealtime(table, options = {}, callback) {
   cbRef.current = callback // always use latest callback without re-subscribing
 
   useEffect(() => {
-    // Skip subscription if options is null (user not ready yet)
-    if (options === null) return
-
     const channelName = `rt-${table}-${Math.random().toString(36).slice(2)}`
     const schema = options.schema || 'public'
 
@@ -44,7 +41,7 @@ export function useRealtime(table, options = {}, callback) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [table, options?.filter, options?.schema, options === null])
+  }, [table, options.filter, options.schema])
 }
 
 /**

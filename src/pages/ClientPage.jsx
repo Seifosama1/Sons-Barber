@@ -3,7 +3,8 @@ import { useAuth } from '../context/AuthContext'
 import { useLang } from '../context/LanguageContext'
 import { supabase } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
-import { requestNotificationPermission, showNativeNotification, initPushNotifications } from '../lib/nativeNotification'
+import { requestNotificationPermission, showNativeNotification } from '../lib/nativeNotification'
+import { registerBarberPush } from '../lib/usePushNotifications'
 import ClientHome from '../client/ClientHome'
 import ClientWaitlist from '../client/ClientWaitlist'
 import ClientBarbers from '../client/ClientBarbers'
@@ -18,14 +19,12 @@ export default function ClientPage() {
   const [tab, setTab]       = useState('home')
   const [unread, setUnread] = useState(0)
 
+  // Bootstrap unread count on mount & request notification permissions
   useEffect(() => {
     if (!user?.id) return
-
-    // Request permission and init FCM push (Capacitor native) or web push
-    requestNotificationPermission().then(() => {
-      initPushNotifications(user.id)
-    })
-
+    requestNotificationPermission()
+    // Register for Web Push (works when app is closed too)
+    registerBarberPush(user.id)
     // Listen for SW messages (notification tap -> open notifications tab)
     function handleSwMessage(event) {
       if (event.data?.type === 'OPEN_TAB' && event.data?.tab === 'notifications') {
@@ -33,33 +32,30 @@ export default function ClientPage() {
       }
     }
     navigator.serviceWorker?.addEventListener('message', handleSwMessage)
-
-    // Fetch initial unread count
     supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('target_user_id', user.id)
       .eq('is_read', false)
       .then(({ count }) => setUnread(count || 0))
-
     return () => navigator.serviceWorker?.removeEventListener('message', handleSwMessage)
   }, [user?.id])
 
-  // Live realtime — only subscribe once user.id is known
-  useRealtime(
-    'notifications',
-    user?.id ? { filter: `target_user_id=eq.${user.id}` } : null,
-    (payload) => {
-      if (payload.eventType === 'INSERT' && payload.new?.target_user_id === user?.id) {
-        setUnread(u => u + 1)
-        showNativeNotification({
-          title: payload.new.title || 'Sons Barber',
-          body:  payload.new.body  || '',
-          tag:   `notif-${payload.new.type}-${payload.new.id}`,
-        })
-      }
+  // Live — increment dot and trigger system native notification whenever a new alert arrives
+  useRealtime('notifications', user?.id ? { filter: `target_user_id=eq.${user.id}` } : {}, (payload) => {
+    if (
+      payload.eventType === 'INSERT' &&
+      payload.new?.target_user_id === user?.id
+    ) {
+      setUnread(u => u + 1)
+      // Trigger system-level native notification (Rating, Turn, Booking Acceptance/Rejection, Offers)
+      showNativeNotification({
+        title: payload.new.title || 'Sons Barber',
+        body: payload.new.body || '',
+        tag: `notif-${payload.new.type}-${payload.new.id}`
+      })
     }
-  )
+  })
 
   return (
     <div className="client-shell">
