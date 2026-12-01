@@ -80,6 +80,7 @@ export async function initPushNotifications(userId) {
     // 4. Foreground push notification received
     PushNotifications.addListener('pushNotificationReceived', async (notification) => {
       console.log('[Push] Foreground notification received:', notification)
+      window.dispatchEvent(new CustomEvent('sonsbarber:push-received', { detail: notification }))
       playNotificationChime()
       if (navigator.vibrate) {
         try { navigator.vibrate([200, 100, 200]) } catch {}

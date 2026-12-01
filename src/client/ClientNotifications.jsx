@@ -12,6 +12,19 @@ export default function ClientNotifications({ user, onUnreadChange }) {
   useEffect(() => {
     onUnreadChange(0)
     fetchNotifications()
+
+    function handlePush() {
+      fetchNotifications(true)
+    }
+    window.addEventListener('sonsbarber:push-received', handlePush)
+    const pollId = setInterval(() => {
+      if (document.visibilityState !== 'hidden') fetchNotifications(true)
+    }, 8000)
+
+    return () => {
+      window.removeEventListener('sonsbarber:push-received', handlePush)
+      clearInterval(pollId)
+    }
   }, [])
 
   useRealtime('notifications', user?.id ? { filter: `target_user_id=eq.${user.id}` } : {}, (payload) => {
@@ -24,8 +37,8 @@ export default function ClientNotifications({ user, onUnreadChange }) {
     }
   })
 
-  async function fetchNotifications() {
-    setLoading(true)
+  async function fetchNotifications(silent = false) {
+    if (!silent) setLoading(true)
     const { data } = await supabase
       .from('notifications')
       .select('*')

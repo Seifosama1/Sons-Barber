@@ -38,7 +38,40 @@ export default function ClientPage() {
       .eq('target_user_id', user.id)
       .eq('is_read', false)
       .then(({ count }) => setUnread(count || 0))
-    return () => navigator.serviceWorker?.removeEventListener('message', handleSwMessage)
+
+    function handlePushReceived() {
+      setUnread(u => u + 1)
+    }
+    window.addEventListener('sonsbarber:push-received', handlePushReceived)
+
+    // Fallback poll every 10s in case Supabase Realtime WebSocket is disconnected
+    const pollId = setInterval(async () => {
+      if (document.visibilityState === 'hidden') return
+      const { data: latest } = await supabase
+        .from('notifications')
+        .select('id, title, body, type, is_read')
+        .eq('target_user_id', user.id)
+        .eq('is_read', false)
+        .order('sent_at', { ascending: false })
+        .limit(10)
+      if (!latest) return
+      setUnread(prev => {
+        if (latest.length > prev && latest[0]) {
+          showNativeNotification({
+            title: latest[0].title || 'Sons Barber',
+            body: latest[0].body || '',
+            tag: `notif-${latest[0].type}-${latest[0].id}`
+          })
+        }
+        return latest.length
+      })
+    }, 10000)
+
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', handleSwMessage)
+      window.removeEventListener('sonsbarber:push-received', handlePushReceived)
+      clearInterval(pollId)
+    }
   }, [user?.id])
 
   // Live — increment dot and trigger system native notification whenever a new alert arrives
