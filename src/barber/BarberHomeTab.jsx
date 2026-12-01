@@ -95,24 +95,7 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
     await (supabaseAdmin || supabase).from('profiles').update({ is_active: nextVal }).eq('id', user.id)
   }
 
-  async function handleChairAction() {
-    // If client currently on chair -> navigate to queue to manage or finish
-    if (chairClient) {
-      onNavigateTab('queue')
-      return
-    }
-
-    // If no one on chair and next client exists -> start cutting!
-    if (nextClient?.entry?.id) {
-      const entryId = nextClient.entry.id
-      const clientId = nextClient.entry.client_id || entryId
-      await (supabaseAdmin || supabase).from('waitlist').update({ status: 'in_service' }).eq('id', entryId)
-      await (supabaseAdmin || supabase).from('profiles').update({ on_seat_client_id: clientId }).eq('id', user.id)
-      localStorage.setItem(`chair_start_${user.id}_${entryId}`, Date.now().toString())
-      onNavigateTab('queue')
-      return
-    }
-
+  function handleChairAction() {
     onNavigateTab('queue')
   }
 
