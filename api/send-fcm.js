@@ -59,7 +59,16 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
   try {
-    const { targetUserId, title, body, data, tokens } = req.body
+    const record = req.body?.record
+    const targetUserId = req.body?.targetUserId || record?.target_user_id
+    const title = req.body?.title || record?.title
+    const body = req.body?.body || record?.body
+    const data = req.body?.data || (record ? {
+      type: record.type || '',
+      action_url: record.action_url || '',
+      id: record.id || ''
+    } : undefined)
+    const tokens = req.body?.tokens
 
     const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://dlbeywpyjdhynflmqvgb.supabase.co'
     const serviceKey = process.env.VITE_SUPABASE_SERVICE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRsYmV5d3B5amRoeW5mbG1xdmdiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NDc1ODM1MiwiZXhwIjoyMTEwMzM0MzUyfQ.wB_iUoXsqHFLVltAmbmBHR99LbvuRDgIeQuXlIp2fo4'
