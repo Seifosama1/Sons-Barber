@@ -1,5 +1,6 @@
 const CACHE_NAME = 'sons-barber-static-v4';
 const DATA_CACHE_NAME = 'sons-barber-data-v4';
+console.log('[SW] Loaded version:', CACHE_NAME);
 
 // Only cache immutable media and offline fallback assets
 const ASSETS_TO_CACHE = [
