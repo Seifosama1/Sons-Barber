@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { serviceInsert } from '../lib/serviceDb'
+import { barberQueueJoinText } from '../lib/notifText'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
 import Toast from '../components/Toast'
@@ -106,6 +108,19 @@ export default function ClientWaitlist({ user }) {
       setToast({ msg: t('toastError'), type: 'error' })
       return
     }
+
+    // Notify the barber via the existing native notification system (non-blocking)
+    barberQueueJoinText(barber.id, user.name, info.waiting)
+      .then(({ title, body }) =>
+        serviceInsert('notifications', {
+          target_user_id: barber.id,
+          title,
+          body,
+          type: 'next_in_queue',
+          is_read: false,
+        })
+      )
+      .catch(() => {})
 
     // Pick the right toast based on queue state at the moment of joining
     if (!info.onSeat && info.waiting === 0) {

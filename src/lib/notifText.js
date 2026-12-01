@@ -44,3 +44,22 @@ export async function ratingRequestText(clientId, barberName) {
     ? { title: 'How was your experience? ⭐', body: `Rate your session with ${barberName || 'your barber'}` }
     : { title: 'كيف كانت تجربتك؟ ⭐', body: `قيّم جلستك مع ${barberName || 'الحلاق'}` }
 }
+
+export async function barberQueueJoinText(barberId, clientName, othersCount = 0) {
+  const lang = await getClientLang(barberId)
+  const name = clientName || (lang === 'en' ? 'A client' : 'عميل')
+  if (lang === 'en') {
+    return {
+      title: 'New Client in Queue',
+      body: othersCount > 0
+        ? `${name} has joined your queue (${othersCount} ${othersCount === 1 ? 'other' : 'others'} waiting).`
+        : `${name} has joined your queue.`
+    }
+  }
+  return {
+    title: 'عميل جديد في الطابور',
+    body: othersCount > 0
+      ? `انضم ${name} إلى طابورك (${othersCount} في الانتظار).`
+      : `انضم ${name} إلى طابورك.`
+  }
+}
