@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { adminCreateUser, adminUpdatePassword, adminDeleteUser } from '../lib/adminApi'
-import { queueTurnText } from '../lib/notifText'
+import { queueTurnText, ratingRequestText } from '../lib/notifText'
 import { useRealtime } from '../lib/useRealtime'
 import { serviceSelect, serviceUpdate } from '../lib/serviceDb'
 import { useConfirm } from '../context/ConfirmContext'
@@ -1129,10 +1129,11 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
 
     // 4. Send rating notification to app client
     if (entry?.client_id) {
+      const { title: notifTitle, body: notifBody } = await ratingRequestText(entry.client_id, barber.name)
       await serviceInsert('notifications', {
         target_user_id: entry.client_id,
-        title:          'كيف كانت تجربتك؟ ⭐',
-        body:           `قيّم جلستك مع ${barber.name}`,
+        title:          notifTitle,
+        body:           notifBody,
         type:           'rating_request',
         action_url:     barber.id,  // used by client to submit rating
         is_read:        false,

@@ -41,3 +41,10 @@ export async function queueUpdateText(clientId, barberName, aheadCount) {
     ? { title: 'Queue Update', body: `${aheadCount} ${aheadCount === 1 ? 'person' : 'people'} ahead of you with ${barberName}. We'll notify you when it's your turn.` }
     : { title: 'تحديث طابور الانتظار', body: `يوجد ${aheadCount} عملاء قبلك في الدور عند ${barberName}. سنبلغك فور اقتراب دورك.` }
 }
+
+export async function ratingRequestText(clientId, barberName) {
+  const lang = await getClientLang(clientId)
+  return lang === 'en'
+    ? { title: 'How was your experience? ⭐', body: `Rate your session with ${barberName || 'your barber'}` }
+    : { title: 'كيف كانت تجربتك؟ ⭐', body: `قيّم جلستك مع ${barberName || 'الحلاق'}` }
+}
