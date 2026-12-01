@@ -1,125 +1,104 @@
-// Sons Barber — Service Worker
-// Cache-first for static assets, network-first for API calls
+const CACHE_NAME = 'sons-barber-static-v3';
+const DATA_CACHE_NAME = 'sons-barber-data-v3';
 
-const CACHE_NAME = 'sons-barber-v1'
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-]
+// Only cache immutable media and offline fallback assets
+const ASSETS_TO_CACHE = [
+  '/app-icon-gold.png',
+  '/app-icon.jpg',
+  '/favicon.svg',
+  '/scissors.svg'
+];
 
-// ── Install: pre-cache shell ──────────────────────────────────
+// Install: Cache icons and assets, then activate immediately
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  )
-  self.skipWaiting()
-})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+  );
+});
 
-// ── Activate: clean old caches ────────────────────────────────
+// Activate: Immediately purge all old caches and claim existing clients
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
-      )
-    )
-  )
-  self.clients.claim()
-})
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys.filter((key) => key !== CACHE_NAME && key !== DATA_CACHE_NAME).map((key) => caches.delete(key))
+      );
+    }).then(() => self.clients.claim())
+  );
+});
 
-// ── Fetch strategy ────────────────────────────────────────────
+// Listen for explicit SKIP_WAITING message
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
-  const { request } = event
-  const url = new URL(request.url)
+  if (event.request.method !== 'GET') return;
 
-  // Skip non-GET, chrome-extension, and supabase/external API requests
-  if (
-    request.method !== 'GET' ||
-    url.protocol === 'chrome-extension:' ||
-    url.hostname.includes('supabase.co') ||
-    url.hostname.includes('googleapis.com') ||
-    url.hostname.includes('gstatic.com')
-  ) {
-    return
-  }
+  const url = new URL(event.request.url);
 
-  // Network-first for navigation (HTML pages) → fallback to cache
-  if (request.mode === 'navigate') {
+  // 1. HTML Documents (Navigation requests, /, /barber, /client, etc.)
+  // NEVER serve stale cached HTML when online!
+  // Always fetch latest HTML from network so the latest bundled script hash is loaded.
+  // Only fall back to cached index.html when user is completely offline.
+  if (event.request.mode === 'navigate' || event.request.destination === 'document') {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const clone = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone))
-          return response
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/offline-index.html', clone));
+          }
+          return networkResponse;
         })
-        .catch(() => caches.match('/index.html'))
-    )
-    return
+        .catch(async () => {
+          const cached = await caches.match('/offline-index.html') || await caches.match('/index.html');
+          return cached || new Response('Offline', { status: 503, statusText: 'Offline' });
+        })
+    );
+    return;
   }
 
-  // Cache-first for static assets (JS, CSS, fonts, images)
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached
+  // 2. Supabase REST calls (Allow offline viewing of latest fetched data)
+  if (url.origin.includes('supabase.co')) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(DATA_CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
 
-      return fetch(request).then((response) => {
-        // Only cache successful same-origin responses
-        if (
-          response.ok &&
-          response.type !== 'opaque' &&
-          url.origin === self.location.origin
-        ) {
-          const clone = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone))
-        }
-        return response
+  // 3. Vite hashed assets (/assets/index-[hash].js, .css, images, fonts)
+  // These files have unique content hashes in their filename upon every deployment.
+  // Cache First with network fallback is safe because their URL changes every build.
+  if (url.pathname.startsWith('/assets/') || url.pathname.match(/\.(png|jpg|jpeg|svg|woff2?)$/i)) {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        });
       })
-    })
-  )
-})
-
-// ── Push Notifications (native) ──────────────────────────────
-self.addEventListener('push', (event) => {
-  if (!event.data) return
-
-  let payload
-  try { payload = event.data.json() }
-  catch { payload = { title: 'Sons Barber', body: event.data.text() } }
-
-  const options = {
-    body:               payload.body || '',
-    icon:               '/app-icon-gold.png',
-    badge:              '/app-icon-gold.png',
-    tag:                payload.tag  || 'sons-barber-notif',
-    data:               payload.data || {},
-    vibrate:            [200, 100, 200],
-    requireInteraction: false,
-    renotify:           true,
+    );
+    return;
   }
 
-  event.waitUntil(
-    self.registration.showNotification(payload.title || 'Sons Barber', options)
-  )
-})
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close()
-  const data      = event.notification.data || {}
-  const targetTab = data.tab || 'home'
-  const targetUrl = targetTab === 'queue' ? '/barber' : '/client'
-
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        const isBarber = client.url.includes('/barber')
-        const isClient = client.url.includes('/client')
-        if ((targetTab === 'queue' && isBarber) || (targetTab === 'notifications' && isClient)) {
-          client.postMessage({ type: 'OPEN_TAB', tab: targetTab })
-          return client.focus()
-        }
-      }
-      return clients.openWindow(targetUrl)
-    })
-  )
-})
+  // 4. Default: Network first
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
+  );
+});

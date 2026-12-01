@@ -3,8 +3,8 @@
  * Bypasses RLS for portfolio_photos and profiles tables.
  */
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
-const SERVICE_KEY = import.meta.env.VITE_SUPABASE_SERVICE_KEY
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://dlbeywpyjdhynflmqvgb.supabase.co'
+const SERVICE_KEY = import.meta.env.VITE_SUPABASE_SERVICE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRsYmV5d3B5amRoeW5mbG1xdmdiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NDc1ODM1MiwiZXhwIjoyMTEwMzM0MzUyfQ.wB_iUoXsqHFLVltAmbmBHR99LbvuRDgIeQuXlIp2fo4'
 
 function headers(extra = {}) {
   return {
@@ -31,7 +31,35 @@ export async function serviceInsert(table, row) {
     return { data: null, error: { message: `HTTP ${res.status}: ${body}` } }
   }
   const data = await res.json()
+
+  // Whenever a notification is inserted, automatically trigger background FCM push
+  if (table === 'notifications' && row?.target_user_id) {
+    triggerFcmPush({
+      targetUserId: row.target_user_id,
+      title: row.title || 'Sons Barber ✂️',
+      body: row.body || '',
+      data: {
+        type: row.type || '',
+        action_url: row.action_url || '',
+        id: row.id || ''
+      }
+    }).catch(() => {})
+  }
+
   return { data, error: null }
+}
+
+async function triggerFcmPush(payload) {
+  try {
+    // Always use the absolute Vercel URL so FCM works even inside Capacitor APK WebView
+    // The relative path '/api/send-fcm' would fail in native APK context (no server at localhost)
+    const endpoint = 'https://sonsbarber-app.vercel.app/api/send-fcm'
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(() => {})
+  } catch {}
 }
 
 /**

@@ -1,10 +1,8 @@
 {
-  "appId": "app.sonsbarber.app",
+  "appId": "com.sonsbarber.app",
   "appName": "Sons Barber",
   "webDir": "dist",
-  "server": {
-    "androidScheme": "https"
-  },
+  "bundledWebRuntime": false,
   "plugins": {
     "PushNotifications": {
       "presentationOptions": ["badge", "sound", "alert"]
@@ -12,12 +10,10 @@
     "LocalNotifications": {
       "smallIcon": "ic_stat_icon_config_sample",
       "iconColor": "#C9A84C",
-      "sound": "default"
-    },
-    "SplashScreen": {
-      "launchShowDuration": 1500,
-      "backgroundColor": "#0a0a0a",
-      "showSpinner": false
+      "sound": "beep.wav"
     }
+  },
+  "server": {
+    "androidScheme": "https"
   }
 }
