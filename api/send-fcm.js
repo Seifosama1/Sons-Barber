@@ -61,6 +61,7 @@ export default async function handler(req, res) {
   try {
     const record = req.body?.record
     const targetUserId = req.body?.targetUserId || record?.target_user_id
+    const targetRole = req.body?.targetRole
     const title = req.body?.title || record?.title
     const body = req.body?.body || record?.body
     const data = req.body?.data || (record ? {
@@ -85,6 +86,31 @@ export default async function handler(req, res) {
       if (userRes.ok) {
         const userData = await userRes.json()
         targetTokens = userData.user_metadata?.fcm_tokens || []
+      }
+    }
+
+    if (targetRole && targetTokens.length === 0) {
+      const profRes = await fetch(`${supabaseUrl}/rest/v1/profiles?role=eq.${encodeURIComponent(targetRole)}&select=id`, {
+        headers: {
+          'Authorization': `Bearer ${serviceKey}`,
+          'apikey': serviceKey
+        }
+      })
+      if (profRes.ok) {
+        const profiles = await profRes.json()
+        for (const p of profiles || []) {
+          const userRes = await fetch(`${supabaseUrl}/auth/v1/admin/users/${p.id}`, {
+            headers: {
+              'Authorization': `Bearer ${serviceKey}`,
+              'apikey': serviceKey
+            }
+          })
+          if (userRes.ok) {
+            const userData = await userRes.json()
+            const userTokens = userData.user_metadata?.fcm_tokens || []
+            targetTokens = [...targetTokens, ...userTokens]
+          }
+        }
       }
     }
 
