@@ -127,6 +127,10 @@ export async function notifyClientPush({ clientId, title, body, tag }) {
  * @param {{ clientName?: string, barberName?: string }}
  */
 export async function notifyAdminBooking({ clientName, barberName } = {}) {
+  const title = 'طلب حجز جديد 📅'
+  const body = `${clientName ?? 'عميل جديد'} قدم طلب حجز${barberName ? ` مع ${barberName}` : ''}`
+
+  // 1. Web Push via Supabase Edge Function
   try {
     await fetch(`${SUPABASE_URL}/functions/v1/notify-admin-booking`, {
       method: 'POST',
@@ -138,6 +142,29 @@ export async function notifyAdminBooking({ clientName, barberName } = {}) {
       body: JSON.stringify({ client_name: clientName, barber_name: barberName }),
     })
   } catch (err) {
-    console.warn('[push] notifyAdminBooking failed:', err.message)
+    console.warn('[push] notifyAdminBooking web push failed:', err.message)
+  }
+
+  // 2. Native Android FCM via /api/send-fcm
+  try {
+    const { data: admins } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('role', 'admin')
+
+    for (const admin of admins || []) {
+      await fetch('/api/send-fcm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUserId: admin.id,
+          title,
+          body,
+          data: { tab: 'dash', url: '/' },
+        }),
+      })
+    }
+  } catch (err) {
+    console.warn('[push] notifyAdminBooking FCM failed:', err.message)
   }
 }
