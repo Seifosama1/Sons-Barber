@@ -153,7 +153,7 @@ export async function notifyAdminBooking({ clientName, barberName } = {}) {
       .eq('role', 'admin')
 
     for (const admin of admins || []) {
-      await fetch('/api/send-fcm', {
+      await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
