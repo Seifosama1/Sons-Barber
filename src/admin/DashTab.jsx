@@ -46,6 +46,13 @@ export default function DashTab({ user, onNavigateTab }) {
     fetchStats()
     fetchShopSettings()
     fetchRequests()
+
+    const pollId = setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      fetchRequests()
+      fetchStats()
+    }, 10000)
+    return () => clearInterval(pollId)
   }, [])
 
   useEffect(() => {
