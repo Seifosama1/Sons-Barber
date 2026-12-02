@@ -46,8 +46,7 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: linear-gradient(135deg, #c9a84c, #8b6914);
-  color: #000;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
