@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
+import { notifyAdminBooking } from '../lib/usePushNotifications'
 
 function getNext14Days() {
   return Array.from({ length: 14 }, (_, i) => {
@@ -155,6 +156,10 @@ export default function BookingSheet({ user, onClose, onBooked }) {
     })
 
     if (apptErr) { setError(apptErr.message); setSaving(false); return }
+    notifyAdminBooking({
+      clientName: user?.name || user?.user_metadata?.name,
+      barberName: selBarber?.name,
+    })
     onBooked()
   }
 

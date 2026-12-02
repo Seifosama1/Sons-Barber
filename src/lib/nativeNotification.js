@@ -161,7 +161,7 @@ export function playNotificationChime() {
 }
 
 // System-level notification trigger (foreground / in-app fallback)
-export async function showNativeNotification({ title, body, icon = '/icons/icon-192.png', tag = 'sons-barber' }) {
+export async function showNativeNotification({ title, body, icon = '/icons/icon-192.png', tag = 'sons-barber', data = {}, actions = [] }) {
   playNotificationChime()
   if (navigator.vibrate) {
     try { navigator.vibrate([200, 100, 200]) } catch {}
@@ -180,7 +180,8 @@ export async function showNativeNotification({ title, body, icon = '/icons/icon-
               schedule: { at: new Date(Date.now() + 100) },
               sound: 'default',
               smallIcon: 'ic_launcher',
-              iconColor: '#C9A84C'
+              iconColor: '#C9A84C',
+              extra: data
             }
           ]
         })
@@ -195,16 +196,16 @@ export async function showNativeNotification({ title, body, icon = '/icons/icon-
           try {
             const reg = await navigator.serviceWorker.getRegistration()
             if (reg?.showNotification) {
-              await reg.showNotification(title, { body, icon, badge: icon, tag, vibrate: [200, 100, 200] })
+              await reg.showNotification(title, { body, icon, badge: icon, tag, vibrate: [200, 100, 200], data, actions })
               return
             }
           } catch {}
         }
-        new Notification(title, { body, icon, tag })
+        new Notification(title, { body, icon, tag, data })
       } else if (Notification.permission === 'default') {
         const perm = await Notification.requestPermission()
         if (perm === 'granted') {
-          new Notification(title, { body, icon, tag })
+          new Notification(title, { body, icon, tag, data })
         }
       }
     }
