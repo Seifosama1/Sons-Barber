@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
+import { requestNotificationPermission, showNativeNotification } from '../lib/nativeNotification'
+import { registerBarberPush } from '../lib/usePushNotifications'
 import DashTab from '../admin/DashTab'
 import CrewTab from '../admin/CrewTab'
 import ClientsTab from '../admin/ClientsTab'
@@ -30,6 +32,31 @@ export default function AdminPage() {
     fetchPendingBookings()
   }, [])
 
+  useEffect(() => {
+    if (!user?.id) return
+    requestNotificationPermission()
+    registerBarberPush(user.id)
+
+    function handleSwMessage(event) {
+      if (event.data?.type === 'OPEN_TAB' && event.data?.tab) {
+        setTab(event.data.tab)
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message', handleSwMessage)
+
+    // Fallback poll every 10s in case Realtime WebSocket is disconnected
+    const pollId = setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      fetchPendingBookings()
+      fetchWaitingCount()
+    }, 10000)
+
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', handleSwMessage)
+      clearInterval(pollId)
+    }
+  }, [user?.id])
+
   async function fetchWaitingCount() {
     const { count } = await supabase
       .from('waitlist')
@@ -50,8 +77,17 @@ export default function AdminPage() {
     fetchWaitingCount()
   })
 
-  useRealtime('appointments', {}, () => {
+  useRealtime('appointments', {}, (payload) => {
     fetchPendingBookings()
+    if (payload?.eventType === 'INSERT' && payload?.new?.status === 'pending') {
+      showNativeNotification({
+        title: 'طلب حجز جديد 📅',
+        body: 'قام عميل بتقديم طلب حجز جديد بانتظار المراجعة.',
+        tag: `admin-booking-${payload.new.id}`,
+        data: { tab: 'dash', url: '/' },
+        actions: [{ action: 'view', title: 'عرض' }],
+      })
+    }
   })
 
   return (

@@ -106,3 +106,52 @@ self.addEventListener('fetch', (event) => {
     fetch(event.request).catch(() => caches.match(event.request))
   );
 });
+
+// 5. Web Push: display system notification in background / killed state
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  let data = {};
+  try {
+    data = event.data.json();
+  } catch {
+    data = { title: 'Sons Barber', body: event.data.text() };
+  }
+
+  const title = data.title || 'Sons Barber';
+  const options = {
+    body: data.body || '',
+    icon: data.icon || '/app-icon-gold.png',
+    badge: data.badge || '/app-icon-gold.png',
+    tag: data.tag || 'sons-barber',
+    vibrate: [200, 100, 200],
+    data: data.data || {},
+    actions: data.actions || [],
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// 6. Notification click (or action button click): focus/open app and switch tab
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const notifData = event.notification.data || {};
+  const targetUrl = notifData.url || '/';
+  const targetTab = notifData.tab;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if (targetTab) {
+            client.postMessage({ type: 'OPEN_TAB', tab: targetTab });
+          }
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
