@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
-import { requestNotificationPermission, showNativeNotification } from '../lib/nativeNotification'
+import { requestNotificationPermission, showNativeNotification, initPushNotifications } from '../lib/nativeNotification'
 import { registerBarberPush } from '../lib/usePushNotifications'
 import DashTab from '../admin/DashTab'
 import CrewTab from '../admin/CrewTab'
@@ -35,6 +35,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!user?.id) return
     requestNotificationPermission()
+    initPushNotifications(user.id)
     registerBarberPush(user.id)
 
     function handleSwMessage(event) {
