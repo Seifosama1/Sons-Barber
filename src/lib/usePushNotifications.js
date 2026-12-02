@@ -145,25 +145,18 @@ export async function notifyAdminBooking({ clientName, barberName } = {}) {
     console.warn('[push] notifyAdminBooking web push failed:', err.message)
   }
 
-  // 2. Native Android FCM via /api/send-fcm
+  // 2. Native Android FCM via /api/send-fcm (server-side role lookup bypasses RLS)
   try {
-    const { data: admins } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('role', 'admin')
-
-    for (const admin of admins || []) {
-      await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          targetUserId: admin.id,
-          title,
-          body,
-          data: { tab: 'dash', url: '/' },
-        }),
-      })
-    }
+    await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetRole: 'admin',
+        title,
+        body,
+        data: { tab: 'dash', url: '/' },
+      }),
+    })
   } catch (err) {
     console.warn('[push] notifyAdminBooking FCM failed:', err.message)
   }
