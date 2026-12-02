@@ -16,9 +16,10 @@
 
 /* ── Top Bar ── */
 .barber-topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  direction: ltr;
   padding: 0.85rem 1.1rem;
   background: #0d0d0d;
   border-bottom: 1px solid #1a1a1a;
