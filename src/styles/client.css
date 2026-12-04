@@ -368,8 +368,10 @@
   padding: 4px 1rem 10px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  scroll-behavior: auto; /* auto allows smooth requestAnimationFrame movement */
-  touch-action: pan-x;
+  scroll-behavior: auto;
+  /* pan-x pan-y: horizontal strip scrolls sideways, but a
+     predominantly-vertical swipe still bubbles up to the page */
+  touch-action: pan-x pan-y;
 }
 .ch-services-strip::-webkit-scrollbar {
   display: none;
@@ -461,7 +463,7 @@
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
-  touch-action: pan-x;
+  touch-action: pan-x pan-y;
 }
 .ch-barbers-grid::-webkit-scrollbar {
   display: none;

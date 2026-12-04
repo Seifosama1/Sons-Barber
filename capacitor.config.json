@@ -15,5 +15,12 @@
   },
   "server": {
     "androidScheme": "https"
+  },
+  "ios": {
+    "scrollEnabled": true,
+    "allowsLinkPreview": false
+  },
+  "android": {
+    "allowMixedContent": true
   }
 }

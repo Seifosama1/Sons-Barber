@@ -38,17 +38,33 @@ body {
   min-height: 100dvh;
 }
 
-/* ── Rubber-band / overscroll bounce (iOS native + Android WebView) ──
-   The main scroll containers for all three apps get the bounce treatment.
-   -webkit-overflow-scrolling: touch  → enables momentum + bounce on iOS WebView
-   overscroll-behavior-y: auto        → allows the bounce to pass through (default,
-                                        but explicit to override any UA "contain")
+/* ── Rubber-band / overscroll bounce ──
+   On iOS WKWebView (Capacitor): -webkit-overflow-scrolling: touch on the
+   scroll container gives native elastic bounce.
+   On Android WebView: overscroll-behavior-y: auto allows the stretch glow.
+
+   IMPORTANT: The shell wrappers use overflow:hidden which blocks bounce from
+   reaching the viewport. So we set overscroll-behavior on html/body too,
+   and let the scroll containers themselves be the bounce surface.
 */
+html, body {
+  overscroll-behavior-y: auto;
+}
+
 .client-content,
-.admin-content,
-.barber-shell {
+.admin-content {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: auto;
+}
+
+/* Barber shell scrolls at body level (min-height layout) */
+.barber-shell {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* iOS Capacitor WKWebView: enable bounce on the viewport itself */
+body {
+  overflow-y: auto;
 }
 
 /* Optimize low-end GPU composition: reduce heavy blur cost on low-spec devices */
