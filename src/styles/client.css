@@ -25,6 +25,83 @@
   direction: rtl;
   overflow: hidden;
 }
+
+/* ── Top Bar ── */
+.client-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  direction: ltr;
+  padding: 0.85rem 1.1rem;
+  background: rgba(10, 10, 10, 0.95);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  flex-shrink: 0;
+  backdrop-filter: blur(16px);
+}
+.client-topbar-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), #8b6914);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #000;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  justify-self: start;
+  overflow: hidden;
+  transition: transform 0.15s;
+}
+.client-topbar-avatar:active { transform: scale(0.92); }
+.client-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-self: center;
+}
+.client-topbar-logo {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.client-topbar-name {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 0.3px;
+}
+.client-topbar-settings {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #161616;
+  border: 1px solid #282828;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #888;
+  justify-self: end;
+  transition: all 0.2s;
+  touch-action: manipulation;
+}
+.client-topbar-settings:active {
+  transform: scale(0.92);
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
 .client-content {
   flex: 1;
   overflow-y: auto;
@@ -1497,7 +1574,6 @@
   color: #000;
   font-weight: 900;
   font-size: 1.8rem;
-  border: 3px solid rgba(201, 168, 76, 0.3);
   overflow: hidden;
 }
 .cp-avatar img {
@@ -1516,9 +1592,72 @@
   direction: ltr;
 }
 
+/* ── Next Appointment card on profile ── */
+.cp-next-appt {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.cp-next-appt-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.cp-next-appt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cp-next-appt-time {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.cp-next-appt-countdown {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(201, 168, 76, 0.1);
+  border: 1px solid rgba(201, 168, 76, 0.25);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.cp-next-appt-detail {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.cp-next-appt-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+.cp-next-reschedule-btn {
+  background: none;
+  border: none;
+  color: var(--gold);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  font-family: 'Inter', sans-serif;
+}
+.cp-next-cancel-btn {
+  background: none;
+  border: none;
+  color: #e74c3c;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  font-family: 'Inter', sans-serif;
+}
+
 .cp-code-card {
-  margin: 0 1rem;
-  background: linear-gradient(135deg, #1a1500, #111);
+  margin: 0 1rem;  background: linear-gradient(135deg, #1a1500, #111);
   border: 1px solid rgba(201, 168, 76, 0.3);
   border-radius: 18px;
   padding: 1.1rem;

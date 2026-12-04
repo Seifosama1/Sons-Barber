@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { checkAuthRateLimit } from '../lib/rateLimit'
 
 // Admin is identified by phone number — not a separate Supabase role in auth
 const ADMIN_PHONE = '01288894721'
@@ -118,8 +119,15 @@ export function AuthProvider({ children }) {
   async function login(phone, password) {
     setError('')
     const cleanPhone = phone.replace(/\s/g, '')
-    const email = phoneToEmail(cleanPhone)
 
+    // Rate limit: max 5 login attempts per 15 minutes per phone
+    const rl = checkAuthRateLimit(cleanPhone)
+    if (!rl.allowed) {
+      setError(`تم تجاوز الحد المسموح به. انتظر ${rl.resetIn} دقيقة قبل المحاولة مرة أخرى`)
+      return false
+    }
+
+    const email = phoneToEmail(cleanPhone)
     setLoading(true)
     const { data: authData, error: err } = await supabase.auth.signInWithPassword({ email, password })
     if (err) {
@@ -139,6 +147,14 @@ export function AuthProvider({ children }) {
   async function signup({ name, phone, password, birthday }) {
     setError('')
     const cleanPhone = phone.replace(/\s/g, '')
+
+    // Rate limit: max 5 signup attempts per 15 minutes per phone
+    const rl = checkAuthRateLimit(cleanPhone)
+    if (!rl.allowed) {
+      setError(`تم تجاوز الحد المسموح به. انتظر ${rl.resetIn} دقيقة قبل المحاولة مرة أخرى`)
+      return false
+    }
+
     const email = phoneToEmail(cleanPhone)
 
     // Determine role — admin phone gets admin role

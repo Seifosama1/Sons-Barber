@@ -360,6 +360,16 @@ const translations = {
     noInternetRetry:    'إعادة المحاولة',
     noInternetRetrying: 'جاري المحاولة...',
     noInternetBack:     'رجوع',
+
+    // ── Barber Profile View Modal ──
+    bpvPosts:          'منشورات',
+    bpvRating:         'التقييم',
+    bpvReviews:        'تقييمات',
+    bpvGallery:        'المعرض',
+    bpvNoPosts:        'لا توجد منشورات بعد',
+    bpvZoomIn:         'تكبير',
+    bpvZoomOut:        'تصغير',
+    bpvDefaultCaption: 'صورة من المعرض',
   },
 
   en: {
@@ -725,6 +735,16 @@ const translations = {
     noInternetRetry:    'Try Again',
     noInternetRetrying: 'Retrying...',
     noInternetBack:     'Back',
+
+    // ── Barber Profile View Modal ──
+    bpvPosts:          'Posts',
+    bpvRating:         'Rating',
+    bpvReviews:        'Reviews',
+    bpvGallery:        'Gallery',
+    bpvNoPosts:        'No posts yet',
+    bpvZoomIn:         'Zoom In',
+    bpvZoomOut:        'Zoom Out',
+    bpvDefaultCaption: 'Portfolio photo',
   },
 }
 

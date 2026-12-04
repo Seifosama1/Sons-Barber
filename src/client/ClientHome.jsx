@@ -5,6 +5,7 @@ import { useLang } from '../context/LanguageContext'
 import BookingSheet from './BookingSheet'
 import Toast from '../components/Toast'
 import { ClientHomeSkeleton } from '../components/ClientSkeletons'
+import BarberProfileViewModal from './BarberProfileViewModal'
 
 export default function ClientHome({ user, onNavigateTab }) {
   const { t, lang } = useLang()
@@ -13,6 +14,7 @@ export default function ClientHome({ user, onNavigateTab }) {
   const [barbers, setBarbers] = useState([])
   const [recentSessions, setRecentSessions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selectedBarber, setSelectedBarber] = useState(null)
   const [showBooking, setShowBooking] = useState(false)
   const [toast, setToast] = useState(null)
   const [showAllSessions, setShowAllSessions] = useState(false)
@@ -412,6 +414,8 @@ export default function ClientHome({ user, onNavigateTab }) {
                 <div
                   key={barber.id}
                   className={`ch-barber-chip ${isBusy ? 'busy' : ''} ${isOff ? 'off' : ''}`}
+                  onClick={() => setSelectedBarber(barber)}
+                  style={{ cursor: 'pointer' }}
                 >
                   <div className="ch-barber-av">
                     {barber.avatar_url ? (
@@ -535,6 +539,15 @@ export default function ClientHome({ user, onNavigateTab }) {
       )}
 
       {toast && <Toast msg={toast.msg} type={toast.type} onDone={() => setToast(null)} />}
+
+      {selectedBarber && (
+        <BarberProfileViewModal
+          barber={selectedBarber}
+          onClose={() => setSelectedBarber(null)}
+          currentUserId={user?.id}
+          onNavigateTab={onNavigateTab}
+        />
+      )}
     </div>
   )
 }

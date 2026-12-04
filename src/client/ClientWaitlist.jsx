@@ -6,6 +6,7 @@ import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
 import Toast from '../components/Toast'
 import { ClientWaitlistSkeleton } from '../components/ClientSkeletons'
+import { checkQueueJoinLimit } from '../lib/rateLimit'
 
 export default function ClientWaitlist({ user }) {
   const { t } = useLang()
@@ -13,6 +14,7 @@ export default function ClientWaitlist({ user }) {
   const [waitlistMap, setWaitlistMap] = useState({})
   const [loading, setLoading]         = useState(true)
   const [joining, setJoining]         = useState(null)
+  const [leaving, setLeaving]         = useState(null)  // entryId being left
   const [toast, setToast]             = useState(null)
 
   // Keep a ref to the latest map so realtime callback always reads fresh data
@@ -91,6 +93,16 @@ export default function ClientWaitlist({ user }) {
       return
     }
 
+    // Rate limit: max 2 joins per barber per 10 minutes
+    const rl = checkQueueJoinLimit(user.id, barber.id)
+    if (!rl.allowed) {
+      setToast({
+        msg: `لقد تجاوزت الحد المسموح به. حاول مرة أخرى بعد ${rl.resetIn} دقيقة`,
+        type: 'error',
+      })
+      return
+    }
+
     setJoining(barber.id)
 
     // Read state BEFORE insert to decide the right toast
@@ -135,7 +147,10 @@ export default function ClientWaitlist({ user }) {
   }
 
   async function leaveWaitlist(entryId) {
+    if (leaving === entryId) return   // already in-flight
+    setLeaving(entryId)
     await supabase.from('waitlist').update({ status: 'left' }).eq('id', entryId)
+    setLeaving(null)
     fetchAll()
   }
 
@@ -218,8 +233,14 @@ export default function ClientWaitlist({ user }) {
                 onChair ? (
                   <div className="cw-on-chair-banner">{t('onChairBanner')}</div>
                 ) : inMyQueue ? (
-                  <button className="cw-leave-btn" onClick={() => leaveWaitlist(info.myEntry.id)}>
-                    {t('leaveQueue')}
+                  <button
+                    className="cw-leave-btn"
+                    disabled={leaving === info.myEntry.id}
+                    onClick={() => leaveWaitlist(info.myEntry.id)}
+                  >
+                    {leaving === info.myEntry.id
+                      ? <span className="btn-spinner" style={{ width: 18, height: 18, borderTopColor: '#e74c3c' }} />
+                      : t('leaveQueue')}
                   </button>
                 ) : (
                   <button

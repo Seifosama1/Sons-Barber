@@ -211,33 +211,67 @@ function TodayCutsCount({ barberId }) {
 
 /* ── Schedule Sheet ── */
 function ScheduleSheet({ barber, onClose }) {
-  const DAYS_AR = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
+  const DAYS_AR   = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
+  const MONTHS_AR = ['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+
   const [days] = useState(() => Array.from({length:7},(_,i)=>{ const d=new Date(); d.setDate(d.getDate()+i); return d }))
-  const [selDay, setSelDay] = useState(days[0])
-  const [appts, setAppts]   = useState([])
+  const [selDay, setSelDay]   = useState(days[0])
+  const [appts, setAppts]     = useState([])
+  const [loading, setLoading] = useState(false)
+  const [showAdd, setShowAdd] = useState(null)   // null | { hour, minute } pre-fill
+  const [delAppt, setDelAppt] = useState(null)   // appointment to confirm delete
+  const [deleting, setDeleting] = useState(false)
+
+  // Build hour slots 8am-10pm
+  const HOURS = Array.from({length:15}, (_,i) => i + 8)
 
   useEffect(() => { fetchAppts() }, [selDay])
 
   async function fetchAppts() {
+    setLoading(true)
     const start = new Date(selDay); start.setHours(0,0,0,0)
     const end   = new Date(selDay); end.setHours(23,59,59,999)
     const { data } = await supabase
       .from('appointments')
-      .select('id, scheduled_at, status, client:client_id(name), services(name)')
+      .select('id, scheduled_at, status, deposit_amount, client:client_id(id,name), services(id,name,price,duration)')
       .eq('barber_id', barber.id)
       .in('status', ['confirmed','pending'])
       .gte('scheduled_at', start.toISOString())
       .lte('scheduled_at', end.toISOString())
       .order('scheduled_at')
     setAppts(data || [])
+    setLoading(false)
   }
+
+  async function deleteAppt(appt) {
+    setDeleting(true)
+    await supabase.from('appointments').update({ status: 'cancelled' }).eq('id', appt.id)
+    setAppts(prev => prev.filter(a => a.id !== appt.id))
+    setDelAppt(null)
+    setDeleting(false)
+  }
+
+  function getApptAtHour(h) {
+    return appts.find(a => new Date(a.scheduled_at).getHours() === h)
+  }
+
+  const selDateLabel = `${DAYS_AR[selDay.getDay()]}، ${selDay.getDate()} ${MONTHS_AR[selDay.getMonth()]}`
+  const totalRevenue = appts.reduce((s,a) => s + (a.deposit_amount || 0), 0)
 
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet">
+      <div className="modal-sheet" style={{ maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
         <div className="sheet-handle" />
-        <div className="sheet-title">جدول {barber.name}</div>
-        <div className="week-strip" style={{ gap: '0.4rem' }}>
+
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0 0.75rem', flexShrink: 0 }}>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.1rem', padding: 4 }}>✕</button>
+          <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>جدول الأسبوع</span>
+          <div style={{ width: 28 }} />
+        </div>
+
+        {/* Week strip */}
+        <div className="week-strip" style={{ gap: '0.4rem', flexShrink: 0 }}>
           {days.map((d,i) => {
             const isSel = d.toDateString() === selDay.toDateString()
             return (
@@ -248,25 +282,348 @@ function ScheduleSheet({ barber, onClose }) {
             )
           })}
         </div>
-        {appts.length === 0 ? (
-          <div className="lq-empty">لا توجد حجوزات في هذا اليوم</div>
-        ) : (
-          <div className="schedule-sheet-list">
-            {appts.map(a => {
-              const t = new Date(a.scheduled_at)
+
+        {/* Barber selector — single barber here, just show name */}
+        <div className="barber-selector" style={{ flexShrink: 0 }}>
+          <button className="barber-chip active">{barber.name}</button>
+        </div>
+
+        {/* Day header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0', flexShrink: 0 }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            {appts.length} حجوزات · {totalRevenue} ج
+          </span>
+          <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text)' }}>{selDateLabel}</span>
+        </div>
+
+        {/* Scrollable hour slots */}
+        <div style={{ overflowY: 'auto', flex: 1, borderRadius: 14, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          {loading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}>
+              <div className="app-spinner" style={{ width: 28, height: 28 }} />
+            </div>
+          ) : (
+            HOURS.map(h => {
+              const appt = getApptAtHour(h)
+              const timeLabel = h < 12 ? `${h} ص` : h === 12 ? '12 م' : `${h-12} م`
               return (
-                <div key={a.id} className="ss-appt-row">
-                  <span className="ss-time">{t.getHours()}:{String(t.getMinutes()).padStart(2,'0')}</span>
-                  <div className="ss-info">
-                    <span className="ss-client">{a.client?.name || 'عميل'}</span>
-                    <span className="ss-service">{a.services?.name || 'خدمة'}</span>
-                  </div>
-                  <span className={`ss-status ${a.status}`}>{a.status === 'confirmed' ? 'مؤكد' : 'معلق'}</span>
+                <div key={h} style={{
+                  display: 'flex', alignItems: 'center',
+                  borderBottom: '1px solid var(--border)',
+                  minHeight: 56, padding: '0 0.75rem', gap: '0.75rem',
+                }}>
+                  {/* Time */}
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', width: 38, textAlign: 'center', flexShrink: 0, direction: 'ltr' }}>
+                    {timeLabel}
+                  </span>
+
+                  {/* Slot content */}
+                  {appt ? (
+                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg-card2)', borderRadius: 10, padding: '0.5rem 0.6rem', border: '1px solid #2a2a2a' }}>
+                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <button
+                          onClick={() => setDelAppt(appt)}
+                          style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #3a1a1a', background: 'rgba(231,76,60,0.1)', color: '#e74c3c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                        >
+                          <TrashIcon />
+                        </button>
+                        <button
+                          onClick={() => setShowAdd({ id: appt.id, hour: new Date(appt.scheduled_at).getHours(), minute: new Date(appt.scheduled_at).getMinutes(), appt })}
+                          style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                        >
+                          <EditIcon />
+                        </button>
+                      </div>
+                      <div style={{ flex: 1, textAlign: 'right', paddingRight: 6 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text)' }}>{appt.client?.name || 'عميل'}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 1 }}>
+                          {appt.services?.name || 'خدمة'} · {appt.deposit_amount || 0} ج · {appt.services?.duration || 30} د
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setShowAdd({ hour: h, minute: 0 })}
+                      style={{ flex: 1, background: 'none', border: 'none', textAlign: 'right', color: 'var(--text-muted)', fontSize: '0.8rem', cursor: 'pointer', padding: '0.5rem 0.25rem', display: 'flex', alignItems: 'center', gap: 4 }}
+                    >
+                      <span style={{ fontSize: '0.9rem', color: '#333' }}>+</span> اضغط للحجز
+                    </button>
+                  )}
                 </div>
+              )
+            })
+          )}
+        </div>
+
+        {/* FAB add button */}
+        <button
+          onClick={() => setShowAdd({ hour: new Date().getHours() + 1, minute: 0 })}
+          style={{ position: 'absolute', bottom: 24, left: 20, width: 48, height: 48, borderRadius: '50%', background: 'var(--gold)', border: 'none', color: '#000', fontSize: '1.5rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 16px rgba(201,168,76,0.4)', zIndex: 10 }}
+        >
+          +
+        </button>
+      </div>
+
+      {/* Delete confirm dialog — Screen 2 */}
+      {delAppt && (
+        <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={e => e.target === e.currentTarget && setDelAppt(null)}>
+          <div className="modal-sheet" style={{ padding: '1.5rem', textAlign: 'center' }}>
+            <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(231,76,60,0.12)', border: '1px solid rgba(231,76,60,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e74c3c', margin: '0 auto 1rem' }}>
+              <TrashIcon />
+            </div>
+            <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text)', marginBottom: '0.5rem' }}>حذف الحجز؟</div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+              سيتم حذف حجز <strong style={{ color: 'var(--text)' }}>{delAppt.client?.name}</strong> الساعة{' '}
+              <strong style={{ color: 'var(--text)' }}>
+                {(() => { const h = new Date(delAppt.scheduled_at).getHours(); return h < 12 ? `${h} ص` : h === 12 ? '12 م' : `${h-12} م` })()}
+              </strong>
+              {' '}({delAppt.services?.name}) مع{' '}
+              <strong style={{ color: 'var(--text)' }}>{barber.name}</strong> نهائياً
+            </div>
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <button onClick={() => setDelAppt(null)} style={{ flex: 1, padding: '0.75rem', borderRadius: 12, background: 'var(--bg-card2)', border: '1px solid var(--border)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer' }}>
+                إلغاء
+              </button>
+              <button onClick={() => deleteAppt(delAppt)} disabled={deleting} style={{ flex: 1, padding: '0.75rem', borderRadius: 12, background: '#e74c3c', border: 'none', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                {deleting ? <span className="app-spinner" style={{ width: 16, height: 16, borderTopColor: '#fff' }} /> : 'نعم، احذف'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add/Edit booking form — Screen 1 */}
+      {showAdd && (
+        <AddAppointmentSheet
+          barber={barber}
+          prefill={showAdd}
+          selDay={selDay}
+          onClose={() => setShowAdd(null)}
+          onSaved={() => { setShowAdd(null); fetchAppts() }}
+        />
+      )}
+    </div>
+  )
+}
+
+/* ── Add / Edit Appointment Sheet ── */
+function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
+  const DAYS_AR   = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
+  const MONTHS_AR = ['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+
+  const [clients,  setClients]  = useState([])
+  const [services, setServices] = useState([])
+  const [selClient,  setSelClient]  = useState(null)
+  const [selService, setSelService] = useState(null)
+  const [selHour, setSelHour]       = useState(prefill?.hour || 10)
+  const [selMin,  setSelMin]        = useState(prefill?.minute || 0)
+  const [saving,  setSaving]        = useState(false)
+  const [error,   setError]         = useState('')
+  const [clientSearch, setClientSearch] = useState('')
+  const [showClientDrop, setShowClientDrop] = useState(false)
+
+  // For edit mode
+  const isEdit = !!prefill?.id
+
+  useEffect(() => {
+    fetchClients()
+    fetchServices()
+    if (isEdit && prefill.appt) {
+      // Pre-fill from existing appointment
+      const a = prefill.appt
+      if (a.client) setSelClient(a.client)
+      if (a.services) setSelService(a.services)
+    }
+  }, [])
+
+  async function fetchClients() {
+    const { data } = await supabase.from('profiles').select('id, name, phone').eq('role', 'client').order('name')
+    setClients(data || [])
+  }
+
+  async function fetchServices() {
+    const { data } = await supabase.from('services').select('id, name, price, duration').order('name')
+    setServices(data || [])
+  }
+
+  // Generate time slots every 30 min from 8am to 10pm
+  const TIME_SLOTS = []
+  for (let h = 8; h <= 22; h++) {
+    for (const m of [0, 30]) {
+      if (h === 22 && m === 30) break
+      TIME_SLOTS.push({ h, m })
+    }
+  }
+
+  async function handleSave() {
+    if (!selClient) { setError('اختر العميل'); return }
+    if (!selService) { setError('اختر الخدمة'); return }
+    setError('')
+    setSaving(true)
+
+    const scheduled = new Date(selDay)
+    scheduled.setHours(selHour, selMin, 0, 0)
+
+    if (isEdit) {
+      await supabase.from('appointments').update({
+        client_id: selClient.id,
+        service_id: selService.id,
+        scheduled_at: scheduled.toISOString(),
+      }).eq('id', prefill.id)
+    } else {
+      await supabase.from('appointments').insert({
+        barber_id: barber.id,
+        client_id: selClient.id,
+        service_id: selService.id,
+        scheduled_at: scheduled.toISOString(),
+        status: 'confirmed',
+        deposit_amount: selService.price || 0,
+      })
+    }
+
+    setSaving(false)
+    onSaved()
+  }
+
+  const timeLabel = (h, m) => {
+    const suffix = h < 12 ? 'ص' : h === 12 ? 'م' : 'م'
+    const display = h <= 12 ? h : h - 12
+    return `${display}:${String(m).padStart(2,'0')} ${suffix}`
+  }
+
+  const dateLabel = `${DAYS_AR[selDay.getDay()]} ${selDay.getDate()} ${MONTHS_AR[selDay.getMonth()]}`
+  const filteredClients = clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.phone?.includes(clientSearch))
+
+  return (
+    <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-sheet" style={{ maxHeight: '94vh', overflowY: 'auto' }}>
+        <div className="sheet-handle" />
+
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+          <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--bg-card2)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem' }}>✕</button>
+          <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>{isEdit ? 'تعديل الحجز' : 'حجز جديد'}</span>
+          <div style={{ width: 30 }} />
+        </div>
+
+        {error && <div style={{ background: 'rgba(231,76,60,0.1)', border: '1px solid rgba(231,76,60,0.3)', borderRadius: 10, padding: '0.6rem 0.9rem', color: '#e74c3c', fontSize: '0.82rem', marginBottom: '1rem' }}>{error}</div>}
+
+        {/* Client picker */}
+        <div style={{ marginBottom: '1rem' }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>العميل</label>
+          <div style={{ position: 'relative' }}>
+            <div
+              onClick={() => setShowClientDrop(v => !v)}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: 12, cursor: 'pointer' }}
+            >
+              {selClient ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--gold)', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem', flexShrink: 0 }}>
+                    {selClient.name[0]}
+                  </div>
+                  <span style={{ fontWeight: 600, color: 'var(--text)' }}>{selClient.name}</span>
+                </div>
+              ) : (
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>اختر عميلاً...</span>
+              )}
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>▼</span>
+            </div>
+            {showClientDrop && (
+              <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 12, zIndex: 20, maxHeight: 200, overflowY: 'auto', marginTop: 4, boxShadow: '0 8px 24px rgba(0,0,0,0.5)' }}>
+                <div style={{ padding: '0.5rem' }}>
+                  <input
+                    value={clientSearch}
+                    onChange={e => setClientSearch(e.target.value)}
+                    placeholder="بحث..."
+                    style={{ width: '100%', background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.5rem 0.75rem', color: 'var(--text)', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                    autoFocus
+                  />
+                </div>
+                {filteredClients.map(c => (
+                  <div key={c.id} onClick={() => { setSelClient(c); setShowClientDrop(false); setClientSearch('') }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0.6rem 0.9rem', cursor: 'pointer', borderTop: '1px solid var(--border)' }}>
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#222', color: 'var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem', flexShrink: 0 }}>
+                      {c.name[0]}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}>{c.name}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', direction: 'ltr' }}>{c.phone}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Barber display (fixed) */}
+        <div style={{ marginBottom: '1rem' }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>الحلاق</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="barber-chip active">{barber.name} ✓</button>
+          </div>
+        </div>
+
+        {/* Day display */}
+        <div style={{ marginBottom: '1rem' }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>اليوم</label>
+          <div style={{ padding: '0.65rem 1rem', background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: 12, fontSize: '0.88rem', color: 'var(--text)', textAlign: 'right' }}>
+            {dateLabel}
+          </div>
+        </div>
+
+        {/* Time grid */}
+        <div style={{ marginBottom: '1rem' }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>الوقت</label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+            {TIME_SLOTS.map(({h, m}) => {
+              const isSel = h === selHour && m === selMin
+              return (
+                <button key={`${h}:${m}`} onClick={() => { setSelHour(h); setSelMin(m) }}
+                  style={{ padding: '0.55rem 0', borderRadius: 10, border: `1px solid ${isSel ? 'var(--gold)' : 'var(--border)'}`, background: isSel ? 'var(--gold)' : 'var(--bg-card2)', color: isSel ? '#000' : 'var(--text)', fontWeight: isSel ? 700 : 400, fontSize: '0.82rem', cursor: 'pointer' }}>
+                  {timeLabel(h, m)}
+                </button>
               )
             })}
           </div>
+        </div>
+
+        {/* Service picker */}
+        <div style={{ marginBottom: '1.25rem' }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>الخدمة</label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {services.map(s => {
+              const isSel = selService?.id === s.id
+              return (
+                <button key={s.id} onClick={() => setSelService(s)}
+                  style={{ padding: '0.5rem 0.75rem', borderRadius: 10, border: `1px solid ${isSel ? 'var(--gold)' : 'var(--border)'}`, background: isSel ? 'var(--gold)' : 'var(--bg-card2)', color: isSel ? '#000' : 'var(--text)', fontWeight: isSel ? 700 : 400, fontSize: '0.8rem', cursor: 'pointer', textAlign: 'right' }}>
+                  <div>{s.name}</div>
+                  <div style={{ fontSize: '0.7rem', opacity: 0.75 }}>ج {s.price}</div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Summary row */}
+        {selClient && selService && (
+          <div style={{ background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: 12, padding: '0.75rem 1rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--gold)' }}>{selService.price} ج</span>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              {DAYS_AR[selDay.getDay()]} {selDay.getDate()} {MONTHS_AR[selDay.getMonth()]} · {timeLabel(selHour, selMin)} · {selService.duration || 30} د
+            </span>
+          </div>
         )}
+
+        {/* Actions */}
+        <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <button onClick={onClose} style={{ flex: 1, padding: '0.85rem', borderRadius: 12, background: 'var(--bg-card2)', border: '1px solid var(--border)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer' }}>
+            إلغاء
+          </button>
+          <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: '0.85rem', borderRadius: 12, background: 'linear-gradient(135deg, var(--gold), var(--gold-light))', border: 'none', color: '#000', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {saving ? <span className="app-spinner" style={{ width: 18, height: 18, borderTopColor: '#000' }} /> : 'حفظ الحجز'}
+          </button>
+        </div>
       </div>
     </div>
   )

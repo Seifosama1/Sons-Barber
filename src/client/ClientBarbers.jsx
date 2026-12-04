@@ -5,7 +5,7 @@ import { useLang } from '../context/LanguageContext'
 import BarberProfileViewModal from './BarberProfileViewModal'
 import { ClientBarbersSkeleton } from '../components/ClientSkeletons'
 
-export default function ClientBarbers({ user }) {
+export default function ClientBarbers({ user, onNavigateTab }) {
   const { t } = useLang()
   const [barbers, setBarbers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -59,6 +59,7 @@ export default function ClientBarbers({ user }) {
           barber={selectedBarber}
           onClose={() => setSelectedBarber(null)}
           currentUserId={user?.id}
+          onNavigateTab={onNavigateTab}
         />
       )}
     </div>

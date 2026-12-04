@@ -4,16 +4,18 @@ import '../styles/confirm.css'
 const ConfirmContext = createContext(null)
 
 export function ConfirmProvider({ children }) {
-  const [dialog, setDialog] = useState(null) // { title, message, confirmText, cancelText, type, onConfirm, onCancel }
+  const [dialog, setDialog] = useState(null)
+  const [acting, setActing] = useState(false) // prevents double-click on confirm
 
   const askConfirm = useCallback(({
     title = 'تأكيد الإجراء',
     message = 'هل أنت متأكد من المتابعة؟',
     confirmText = 'نعم، تأكيد',
     cancelText = 'إلغاء',
-    type = 'danger', // 'danger' | 'warning' | 'primary'
+    type = 'danger',
   }) => {
     return new Promise((resolve) => {
+      setActing(false)
       setDialog({
         title,
         message,
@@ -21,16 +23,20 @@ export function ConfirmProvider({ children }) {
         cancelText,
         type,
         onConfirm: () => {
+          if (acting) return
+          setActing(true)
           setDialog(null)
+          setActing(false)
           resolve(true)
         },
         onCancel: () => {
           setDialog(null)
+          setActing(false)
           resolve(false)
         },
       })
     })
-  }, [])
+  }, [acting])
 
   return (
     <ConfirmContext.Provider value={{ askConfirm }}>
@@ -67,6 +73,7 @@ export function ConfirmProvider({ children }) {
                 type="button"
                 className="confirm-btn cancel"
                 onClick={dialog.onCancel}
+                disabled={acting}
               >
                 {dialog.cancelText}
               </button>
@@ -74,8 +81,11 @@ export function ConfirmProvider({ children }) {
                 type="button"
                 className={`confirm-btn ${dialog.type === 'danger' ? 'confirm-danger' : 'confirm-gold'}`}
                 onClick={dialog.onConfirm}
+                disabled={acting}
               >
-                {dialog.confirmText}
+                {acting
+                  ? <span className="btn-spinner" style={{ width: 16, height: 16 }} />
+                  : dialog.confirmText}
               </button>
             </div>
           </div>

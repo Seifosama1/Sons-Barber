@@ -94,11 +94,12 @@ export default function DashTab({ user, onNavigateTab }) {
     const end   = new Date(selectedDay); end.setHours(23,59,59,999)
     const { data } = await supabase
       .from('appointments')
-      .select('id, scheduled_at, status, client:client_id(name), services(name)')
+      .select('id, scheduled_at, status, deposit_amount, client:client_id(name), services(name, price, duration)')
       .eq('barber_id', selectedBarber.id)
-      .in('status', ['confirmed','completed'])
+      .in('status', ['confirmed', 'pending', 'completed'])
       .gte('scheduled_at', start.toISOString())
       .lte('scheduled_at', end.toISOString())
+      .order('scheduled_at')
     setAppointments(data || [])
   }
 
@@ -243,20 +244,20 @@ export default function DashTab({ user, onNavigateTab }) {
       {showHoursEditor && (
         <div className="working-hours-card">
           <div className="wh-row">
-            <div className="wh-field">
-              <label className="wh-label">الفتح</label>
-              <input type="time" className="wh-input" value={shopSettings.open_time}
-                onChange={e => setShopSettings(s => ({ ...s, open_time: e.target.value }))} />
-            </div>
-            <div className="wh-divider">—</div>
+            <button className="wh-save-btn" onClick={saveHours} disabled={savingHours}>
+              {savingHours ? <span className="app-spinner" style={{ width: 16, height: 16, borderWidth: 2 }} /> : 'حفظ'}
+            </button>
             <div className="wh-field">
               <label className="wh-label">الإغلاق</label>
               <input type="time" className="wh-input" value={shopSettings.close_time}
                 onChange={e => setShopSettings(s => ({ ...s, close_time: e.target.value }))} />
             </div>
-            <button className="wh-save-btn" onClick={saveHours} disabled={savingHours}>
-              {savingHours ? <span className="app-spinner" style={{ width: 16, height: 16, borderWidth: 2 }} /> : 'حفظ'}
-            </button>
+            <div className="wh-divider">—</div>
+            <div className="wh-field">
+              <label className="wh-label">الفتح</label>
+              <input type="time" className="wh-input" value={shopSettings.open_time}
+                onChange={e => setShopSettings(s => ({ ...s, open_time: e.target.value }))} />
+            </div>
           </div>
         </div>
       )}
@@ -369,20 +370,30 @@ export default function DashTab({ user, onNavigateTab }) {
                 <ScissorsIconSm /> {selectedBarber.name}
               </span>
             )}
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              {appointments.length} حجوزات · {appointments.reduce((s,a) => s + (a.deposit_amount||0), 0)} ج
+            </span>
           </div>
-          <div className="schedule-timeline">
-            {hours.map(h => {
+          <div className="schedule-timeline" style={{ overflowY: 'auto', maxHeight: 420 }}>
+            {Array.from({length: 15}, (_,i) => i + 8).map(h => {
               const appt = apptByHour[h]
+              const timeLabel = h < 12 ? `${h} ص` : h === 12 ? '12 م' : `${h-12} م`
               return (
                 <div className="hour-row" key={h}>
-                  <div className="hour-label">{formatHour(h)}</div>
+                  <div className="hour-label" style={{ direction: 'ltr', textAlign: 'center' }}>{timeLabel}</div>
                   <div className="hour-slot">
                     {appt ? (
-                      <div className="booking-block">
-                        <span className="booking-client">{appt.client?.name || 'عميل'}</span>
-                        <span className="booking-service">{appt.services?.name || 'خدمة'}</span>
+                      <div className="booking-block" style={{ background: 'var(--bg-card2)', border: '1px solid #2a2a2a', borderRadius: 10, padding: '0.45rem 0.65rem' }}>
+                        <span className="booking-client" style={{ fontWeight: 700, fontSize: '0.85rem' }}>{appt.client?.name || 'عميل'}</span>
+                        <span className="booking-service" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 1 }}>
+                          {appt.services?.name || 'خدمة'}
+                          {appt.deposit_amount ? ` · ${appt.deposit_amount} ج` : ''}
+                          {appt.services?.duration ? ` · ${appt.services.duration} د` : ''}
+                        </span>
                       </div>
-                    ) : <span className="hour-empty">—</span>}
+                    ) : (
+                      <span className="hour-empty" style={{ color: '#2a2a2a', fontSize: '0.78rem' }}>متاح · اضغط للحجز +</span>
+                    )}
                   </div>
                 </div>
               )

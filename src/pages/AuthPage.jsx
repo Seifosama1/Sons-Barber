@@ -25,6 +25,12 @@ export default function AuthPage() {
 
   const [localError, setLocalError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [shakeFields, setShakeFields] = useState([]) // fields to shake on error
+
+  function triggerShake(fields) {
+    setShakeFields(fields)
+    setTimeout(() => setShakeFields([]), 500)
+  }
 
   function switchMode(m) {
     setMode(m)
@@ -36,20 +42,22 @@ export default function AuthPage() {
   async function handleLogin(e) {
     e.preventDefault()
     setLocalError('')
-    if (!loginPhone || !loginPassword) { setLocalError(t('errFillAll')); return }
+    if (!loginPhone && !loginPassword) { setLocalError(t('errFillAll')); triggerShake(['phone', 'password']); return }
+    if (!loginPhone)                   { setLocalError(t('errEnterPhone')); triggerShake(['phone']); return }
+    if (!loginPassword)                { setLocalError(t('errFillAll')); triggerShake(['password']); return }
     setSubmitting(true)
     const ok = await login(loginPhone, loginPassword)
-    if (!ok) setSubmitting(false)
+    if (!ok) { triggerShake(['phone', 'password']); setSubmitting(false) }
   }
 
   async function handleSignup(e) {
     e.preventDefault()
     setLocalError('')
-    if (!signupName.trim())          { setLocalError(t('errEnterName')); return }
-    if (!signupPhone)                 { setLocalError(t('errEnterPhone')); return }
-    if (!signupBirthday)              { setLocalError(t('errEnterBday')); return }
-    if (signupPassword.length < 6)   { setLocalError(t('errMinPass')); return }
-    if (signupPassword !== signupConfirm) { setLocalError(t('errPassMatch')); return }
+    if (!signupName.trim())               { setLocalError(t('errEnterName'));  triggerShake(['name']); return }
+    if (!signupPhone)                     { setLocalError(t('errEnterPhone')); triggerShake(['phone']); return }
+    if (!signupBirthday)                  { setLocalError(t('errEnterBday'));  triggerShake(['birthday']); return }
+    if (signupPassword.length < 6)        { setLocalError(t('errMinPass'));    triggerShake(['password']); return }
+    if (signupPassword !== signupConfirm) { setLocalError(t('errPassMatch'));  triggerShake(['confirm']); return }
     setSubmitting(true)
     const ok = await signup({ name: signupName.trim(), phone: signupPhone, password: signupPassword, birthday: signupBirthday })
     if (!ok) setSubmitting(false)
@@ -72,7 +80,9 @@ export default function AuthPage() {
       <div className="auth-container">
         {/* Brand */}
         <div className="auth-brand">
-          <div className="brand-icon"><ScissorsIcon /></div>
+          <div className="brand-icon">
+            <img src="/app-icon-gold.png" alt="Sons Barber" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          </div>
           <h1 className="brand-name">Sons Barber</h1>
           <p className="brand-tagline">{t('brandTagline')}</p>
         </div>
@@ -99,14 +109,15 @@ export default function AuthPage() {
 
           {mode === 'login' && (
             <form className="auth-form" onSubmit={handleLogin} noValidate>
-              <div className="field-group">
+              <div className={`field-group ${shakeFields.includes('phone') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('phone')}</label>
-                <PhoneInput value={loginPhone} onChange={setLoginPhone} />
+                <PhoneInput value={loginPhone} onChange={setLoginPhone} hasError={shakeFields.includes('phone')} />
               </div>
-              <div className="field-group">
+              <div className={`field-group ${shakeFields.includes('password') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('password')}</label>
                 <div className="password-wrapper">
-                  <input className="field-input" type={showLoginPass ? 'text' : 'password'}
+                  <input className={`field-input ${shakeFields.includes('password') ? 'input-error' : ''}`}
+                    type={showLoginPass ? 'text' : 'password'}
                     placeholder={t('enterPassword')} value={loginPassword}
                     onChange={e => setLoginPassword(e.target.value)} autoComplete="current-password" />
                   <button type="button" className="eye-btn" onClick={() => setShowLoginPass(v => !v)} tabIndex={-1}>
@@ -128,28 +139,31 @@ export default function AuthPage() {
 
           {mode === 'signup' && (
             <form className="auth-form" onSubmit={handleSignup} noValidate>
-              <div className="field-group">
+              <div className={`field-group ${shakeFields.includes('name') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('fullName')}</label>
-                <input className="field-input" type="text" placeholder={t('enterName')}
+                <input className={`field-input ${shakeFields.includes('name') ? 'input-error' : ''}`}
+                  type="text" placeholder={t('enterName')}
                   value={signupName} onChange={e => setSignupName(e.target.value)} autoComplete="name" />
               </div>
-              <div className="field-group">
+              <div className={`field-group ${shakeFields.includes('phone') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('phone')}</label>
-                <PhoneInput value={signupPhone} onChange={setSignupPhone} />
+                <PhoneInput value={signupPhone} onChange={setSignupPhone} hasError={shakeFields.includes('phone')} />
               </div>
-              <div className="field-group">
+              <div className={`field-group ${shakeFields.includes('birthday') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('birthday')}</label>
                 <div className="date-wrapper">
-                  <input className="field-input date-input" type="date" value={signupBirthday}
+                  <input className={`field-input date-input ${shakeFields.includes('birthday') ? 'input-error' : ''}`}
+                    type="date" value={signupBirthday}
                     max={new Date().toISOString().split('T')[0]}
                     onChange={e => setSignupBirthday(e.target.value)} />
                   <span className="date-icon"><CalendarIcon /></span>
                 </div>
               </div>
-              <div className="field-group">
+              <div className={`field-group ${shakeFields.includes('password') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('password')}</label>
                 <div className="password-wrapper">
-                  <input className="field-input" type={showSignupPass ? 'text' : 'password'}
+                  <input className={`field-input ${shakeFields.includes('password') ? 'input-error' : ''}`}
+                    type={showSignupPass ? 'text' : 'password'}
                     placeholder={t('minPassword')} value={signupPassword}
                     onChange={e => setSignupPassword(e.target.value)} autoComplete="new-password" />
                   <button type="button" className="eye-btn" onClick={() => setShowSignupPass(v => !v)} tabIndex={-1}>
@@ -158,11 +172,11 @@ export default function AuthPage() {
                 </div>
                 {signupPassword && <PasswordStrength password={signupPassword} t={t} />}
               </div>
-              <div className="field-group">
+              <div className={`field-group ${shakeFields.includes('confirm') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('confirmPassword')}</label>
                 <div className="password-wrapper">
                   <input
-                    className={`field-input ${signupConfirm && signupPassword !== signupConfirm ? 'input-error' : signupConfirm && signupPassword === signupConfirm ? 'input-success' : ''}`}
+                    className={`field-input ${shakeFields.includes('confirm') ? 'input-error' : signupConfirm && signupPassword !== signupConfirm ? 'input-error' : signupConfirm && signupPassword === signupConfirm ? 'input-success' : ''}`}
                     type={showConfirmPass ? 'text' : 'password'}
                     placeholder={t('repeatPassword')} value={signupConfirm}
                     onChange={e => setSignupConfirm(e.target.value)} autoComplete="new-password" />
