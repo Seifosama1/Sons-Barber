@@ -116,13 +116,13 @@
 
 /* Secondary — dark outlined */
 .no-internet-btn.offline {
-  background: #111111;
+  background: #0d0d0d;
   color: #c9a84c;
-  border: 1.5px solid #222222;
+  border: 1.5px solid #1c1c1c;
 }
 
 .no-internet-btn.offline:hover {
-  background: #181818;
+  background: #131313;
   border-color: rgba(201, 168, 76, 0.3);
 }
 

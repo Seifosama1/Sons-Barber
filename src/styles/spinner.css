@@ -9,7 +9,7 @@
 .app-spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid #222;
+  border: 3px solid #1c1c1c;
   border-top-color: #c9a84c;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
@@ -18,7 +18,7 @@
 /* Reusable small spinner */
 .spinner {
   display: inline-block;
-  border: 2.5px solid #222;
+  border: 2.5px solid #1c1c1c;
   border-top-color: #c9a84c;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;

@@ -22,7 +22,7 @@
   direction: ltr;
   padding: 0.85rem 1.1rem;
   background: #0d0d0d;
-  border-bottom: 1px solid #1a1a1a;
+  border-bottom: 1px solid #141414;
   position: sticky;
   top: 0;
   z-index: 50;
@@ -63,7 +63,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #262626;
+  border: 2px solid #202020;
   cursor: pointer;
   overflow: hidden;
 }
@@ -91,7 +91,7 @@
   left: 0;
   right: 0;
   background: #0d0d0d;
-  border-top: 1px solid #1f1f1f;
+  border-top: 1px solid #191919;
   z-index: 100;
   max-width: 480px;
   margin: 0 auto;
@@ -173,8 +173,8 @@
 
 /* Availability Card */
 .bh-avail-card {
-  background: #111;
-  border: 1px solid #222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 18px;
   padding: 1rem 1.1rem;
   display: flex;
@@ -238,7 +238,7 @@
 .bh-slider {
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
-  background-color: #2a2a2a;
+  background-color: #242424;
   border-radius: 26px;
   transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -351,8 +351,8 @@
 }
 
 .bh-stat-card {
-  background: #111;
-  border: 1px solid #1f1f1f;
+  background: #0d0d0d;
+  border: 1px solid #191919;
   border-radius: 16px;
   padding: 0.9rem 0.5rem;
   display: flex;
@@ -385,8 +385,8 @@
 
 .bh-action-btn {
   padding: 0.85rem;
-  background: #141414;
-  border: 1px solid #262626;
+  background: #101010;
+  border: 1px solid #202020;
   border-radius: 14px;
   color: #f4f1ea;
   font-weight: 700;
@@ -408,8 +408,8 @@
 
 /* Real Ratings Rectangular Section */
 .bh-ratings-section {
-  background: #111;
-  border: 1px solid #222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 18px;
   padding: 1.1rem;
 }
@@ -456,8 +456,8 @@
 }
 
 .bh-rating-item {
-  background: #161616;
-  border: 1px solid #222;
+  background: #121212;
+  border: 1px solid #1c1c1c;
   border-radius: 12px;
   padding: 0.75rem 0.9rem;
 }
@@ -532,15 +532,15 @@
 .bs-readonly-pill {
   font-size: 0.72rem;
   padding: 3px 9px;
-  background: #191919;
-  border: 1px solid #2a2a2a;
+  background: #141414;
+  border: 1px solid #242424;
   border-radius: 8px;
   color: #777;
 }
 
 .bs-shop-card {
-  background: #111;
-  border: 1px solid #222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 16px;
   padding: 0.85rem 1rem;
   display: flex;
@@ -582,8 +582,8 @@
   flex: 1;
   min-width: 58px;
   padding: 0.65rem 0.3rem;
-  background: #131313;
-  border: 1px solid #242424;
+  background: #0f0f0f;
+  border: 1px solid #1e1e1e;
   border-radius: 14px;
   display: flex;
   flex-direction: column;
@@ -632,8 +632,8 @@
 }
 
 .bs-appt-card {
-  background: #121212;
-  border: 1px solid #222;
+  background: #0e0e0e;
+  border: 1px solid #1c1c1c;
   border-radius: 16px;
   padding: 0.9rem 1rem;
   display: flex;
@@ -687,8 +687,8 @@
    PAGE 3: MY QUEUE TAB (Slots 1, 2, 3)
    ══════════════════════════════════════════════ */
 .bq-slot-card {
-  background: #101010;
-  border: 1px solid #262626;
+  background: #0c0c0c;
+  border: 1px solid #202020;
   border-radius: 20px;
   padding: 1.1rem;
   margin-bottom: 1.1rem;
@@ -714,8 +714,8 @@
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  background: #1a1a1a;
-  border: 1px solid #333;
+  background: #141414;
+  border: 1px solid #262626;
   color: var(--gold, #c9a84c);
   font-size: 0.75rem;
   font-weight: 800;
@@ -728,8 +728,8 @@
   font-size: 0.72rem;
   font-weight: 800;
   color: #777;
-  background: #161616;
-  border: 1px solid #262626;
+  background: #121212;
+  border: 1px solid #202020;
   padding: 2px 8px;
   border-radius: 12px;
 }
@@ -895,8 +895,8 @@
 }
 
 .bq-item-card {
-  background: #111;
-  border: 1px solid #222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 16px;
   padding: 0.85rem 0.9rem;
   display: flex;
@@ -941,8 +941,8 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #1a1a1a;
-  border: 1px solid #333;
+  background: #141414;
+  border: 1px solid #262626;
   color: #aaa;
   font-weight: 700;
   font-size: 0.8rem;
@@ -988,9 +988,9 @@
 }
 
 .bq-badge.walkin {
-  background: #141414;
+  background: #101010;
   color: #888;
-  border: 1px solid #282828;
+  border: 1px solid #222222;
 }
 
 .bq-item-actions {
@@ -1016,8 +1016,8 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: #161616;
-  border: 1px solid #2a2a2a;
+  background: #121212;
+  border: 1px solid #242424;
   color: #777;
   display: flex;
   align-items: center;
@@ -1035,8 +1035,8 @@
 .bq-add-client-full {
   width: 100%;
   padding: 0.85rem;
-  background: #121212;
-  border: 1px solid #2a2a2a;
+  background: #0e0e0e;
+  border: 1px solid #242424;
   border-radius: 14px;
   color: var(--gold, #c9a84c);
   font-weight: 700;
@@ -1079,7 +1079,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 3px solid #262626;
+  border: 3px solid #202020;
   overflow: hidden;
   cursor: pointer;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
@@ -1135,8 +1135,8 @@
 
 /* Bio Card */
 .bp-bio-card {
-  background: #111;
-  border: 1px solid #222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 18px;
   padding: 1.1rem;
   margin-bottom: 1.2rem;
@@ -1157,8 +1157,8 @@
 
 .bp-bio-edit-btn {
   padding: 3px 12px;
-  background: #1a1a1a;
-  border: 1px solid #333;
+  background: #141414;
+  border: 1px solid #262626;
   border-radius: 8px;
   color: var(--gold, #c9a84c);
   font-size: 0.75rem;
@@ -1229,8 +1229,8 @@
 }
 
 .bp-post-card {
-  background: #121212;
-  border: 1px solid #222;
+  background: #0e0e0e;
+  border: 1px solid #1c1c1c;
   border-radius: 16px;
   overflow: hidden;
   display: flex;
@@ -1242,7 +1242,7 @@
 .bp-post-media-wrap {
   flex: 1;
   position: relative;
-  background: #181818;
+  background: #131313;
   overflow: hidden;
 }
 
@@ -1297,11 +1297,11 @@
 
 .bp-post-footer {
   padding: 0.55rem 0.7rem;
-  background: #0f0f0f;
+  background: #0c0c0c;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #1a1a1a;
+  border-top: 1px solid #141414;
 }
 
 .bp-post-date {
@@ -1341,7 +1341,7 @@
   position: absolute;
   top: 1.2rem;
   right: 1.2rem;
-  background: #222;
+  background: #1c1c1c;
   border: none;
   color: #fff;
   width: 36px;
@@ -1445,8 +1445,8 @@
    ══════════════════════════════════════════════ */
 
 .lq-cust-card {
-  background: #111;
-  border: 1px solid #222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 16px;
   padding: 0.75rem 0.9rem;
   display: flex;
@@ -1474,7 +1474,7 @@
   border-radius: 50%;
   font-size: 15px;
   font-weight: 700;
-  background: #1e1e1e;
+  background: #171717;
   color: #d4af55;
   display: flex;
   align-items: center;
@@ -1543,7 +1543,7 @@
   display: inline-block;
 }
 .lq-tag.cutting  { background: rgba(201,168,76,0.15); color: #d4af55; }
-.lq-tag.waiting  { background: #1a1a1a; color: #888; }
+.lq-tag.waiting  { background: #141414; color: #888; }
 .lq-tag.coming   { background: #0f1f10; color: #2ecc71; }
 .lq-tag.done     { background: #111f11; color: #27ae60; }
 .lq-tag.onway    { background: #0f1a0f; color: #2ecc71; }
@@ -1624,7 +1624,7 @@
   padding: 0 14px;
   height: 40px;
   background: linear-gradient(135deg, #e6c872, #a8832c);
-  color: #111;
+  color: #0d0d0d;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1642,7 +1642,7 @@
   padding: 0 16px;
   height: 44px;
   background: linear-gradient(135deg, #e6c872, #a8832c);
-  color: #111;
+  color: #0d0d0d;
   cursor: pointer;
   margin-top: 8px;
 }
@@ -1652,8 +1652,8 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #1a1a1a;
-  border: 1px solid #262626;
+  background: #141414;
+  border: 1px solid #202020;
   color: #d4af55;
   display: flex;
   align-items: center;
@@ -1664,7 +1664,7 @@
 }
 .lq-btn-icon-bell svg { width: 18px; height: 18px; }
 .lq-btn-icon-bell.sent { background: #1a2a1a; border-color: #2ecc71; color: #2ecc71; }
-.lq-btn-icon-bell:hover { background: #222; }
+.lq-btn-icon-bell:hover { background: #1c1c1c; }
 
 /* Empty box */
 .lq-empty-box {
@@ -1697,8 +1697,8 @@
   bottom: 90px;
   left: 50%;
   transform: translateX(-50%);
-  background: #1a1a1a;
-  border: 1px solid #333;
+  background: #141414;
+  border: 1px solid #262626;
   border-radius: 14px;
   padding: 0.75rem 1rem;
   display: flex;

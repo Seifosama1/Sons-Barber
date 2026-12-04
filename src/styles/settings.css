@@ -36,8 +36,8 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #181818;
-  border: 1px solid #282828;
+  background: #131313;
+  border: 1px solid #222222;
   color: var(--gold, #c9a84c);
   display: flex;
   align-items: center;
@@ -47,7 +47,7 @@
 }
 
 .cs-back-btn:hover {
-  background: #222;
+  background: #1c1c1c;
   border-color: var(--gold, #c9a84c);
 }
 
@@ -75,8 +75,8 @@
 
 /* Card container */
 .cs-card {
-  background: #111111;
-  border: 1px solid #1f1f1f;
+  background: #0d0d0d;
+  border: 1px solid #191919;
   border-radius: 18px;
   padding: 1rem 1.1rem;
   display: flex;
@@ -129,8 +129,8 @@
 .cs-theme-switch {
   display: flex;
   align-items: center;
-  background: #191919;
-  border: 1px solid #282828;
+  background: #141414;
+  border: 1px solid #222222;
   border-radius: 30px;
   padding: 3px 5px;
   gap: 5px;
@@ -158,8 +158,8 @@
 
 /* Language selector */
 .cs-lang-card {
-  background: #111111;
-  border: 1px solid #1f1f1f;
+  background: #0d0d0d;
+  border: 1px solid #191919;
   border-radius: 18px;
   padding: 5px;
   display: grid;
@@ -199,7 +199,7 @@
 }
 
 .cs-notif-row:not(:last-child) {
-  border-bottom: 1px solid #181818;
+  border-bottom: 1px solid #131313;
   padding-bottom: 0.75rem;
 }
 
@@ -251,7 +251,7 @@
 
 .cs-toggle input:checked + .cs-toggle-slider:before {
   transform: translateX(21px);
-  background-color: #111111;
+  background-color: #0d0d0d;
 }
 
 /* Account & Password Box */
@@ -284,7 +284,7 @@
   width: 100%;
   box-sizing: border-box;
   background: #080808;
-  border: 1px solid #222222;
+  border: 1px solid #1c1c1c;
   border-radius: 12px;
   padding: 0.85rem 1rem;
   color: #fff;
@@ -362,8 +362,8 @@
 .cs-contact-bar {
   display: flex;
   align-items: center;
-  background: #111111;
-  border: 1px solid #222222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 35px;
   padding: 5px 6px;
   transition: border-color 0.2s;

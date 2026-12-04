@@ -121,7 +121,7 @@
 .auth-tabs {
   display: flex;
   position: relative;
-  background: #111;
+  background: #0d0d0d;
   border-radius: 12px;
   padding: 4px;
   margin-bottom: 1.5rem;
@@ -265,8 +265,8 @@
 .field-input {
   width: 100%;
   padding: 0.85rem 1rem;
-  background: #111;
-  border: 1px solid #222;
+  background: #0d0d0d;
+  border: 1px solid #1c1c1c;
   border-radius: 10px;
   color: #fff;
   font-size: 1rem; /* 16px prevents iOS zoom */
@@ -439,7 +439,7 @@
 /* Footer */
 .auth-footer {
   font-size: 0.72rem;
-  color: #333;
+  color: #262626;
   text-align: center;
 }
 

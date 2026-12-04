@@ -27,8 +27,8 @@
 /* Period Switch (Week / Month / Year) */
 .stats-period-switch {
   display: flex;
-  background: #141414;
-  border: 1px solid #222;
+  background: #101010;
+  border: 1px solid #1c1c1c;
   border-radius: 14px;
   padding: 4px;
   gap: 4px;
@@ -68,8 +68,8 @@
 }
 
 .stats-kpi-card {
-  background: #121212;
-  border: 1px solid #1f1f1f;
+  background: #0e0e0e;
+  border: 1px solid #191919;
   border-radius: 16px;
   padding: 1.1rem 0.5rem;
   display: flex;
@@ -96,8 +96,8 @@
 
 /* Section Cards */
 .stats-section-card {
-  background: #121212;
-  border: 1px solid #1f1f1f;
+  background: #0e0e0e;
+  border: 1px solid #191919;
   border-radius: 18px;
   padding: 1.15rem 1rem;
   display: flex;
@@ -279,9 +279,9 @@
 }
 
 .team-perf-row:nth-child(even) .team-rank-badge {
-  background: #242424;
+  background: #1e1e1e;
   color: #aaa;
-  border: 1px solid #333;
+  border: 1px solid #262626;
 }
 
 .team-member-info {
@@ -316,8 +316,8 @@
 }
 
 .stats-bottom-card {
-  background: #121212;
-  border: 1px solid #1f1f1f;
+  background: #0e0e0e;
+  border: 1px solid #191919;
   border-radius: 16px;
   padding: 1.1rem 0.4rem;
   display: flex;

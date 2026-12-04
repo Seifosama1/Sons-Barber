@@ -15,7 +15,7 @@
 .toast-card {
   position: relative;
   width: 100%;
-  background: #141414;
+  background: #101010;
   border-radius: 18px;
   padding: 0.95rem 1.15rem;
   display: flex;
@@ -23,7 +23,7 @@
   justify-content: space-between;
   gap: 12px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.8), 0 4px 12px rgba(0, 0, 0, 0.5);
-  border: 1px solid #222222;
+  border: 1px solid #1c1c1c;
   box-sizing: border-box;
   overflow: hidden;
   pointer-events: auto;

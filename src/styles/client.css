@@ -4,11 +4,11 @@
   --gold-light: #e8c96d;
   --gold-dim: rgba(201, 168, 76, 0.15);
   --bg: #0a0a0a;
-  --bg-card: #111111;
-  --bg-card2: #161616;
-  --border: #1e1e1e;
+  --bg-card: #0d0d0d;
+  --bg-card2: #121212;
+  --border: #1a1a1a;
   --text: #ffffff;
-  --text-muted: #666666;
+  --text-muted: #777777;
   --text-soft: #aaaaaa;
   --nav-h: 68px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -85,8 +85,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #161616;
-  border: 1px solid #282828;
+  background: #121212;
+  border: 1px solid #222222;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -652,7 +652,7 @@
 
 /* Loyalty card */
 .ch-loyalty-card {
-  background: linear-gradient(135deg, #1a1500, #111);
+  background: linear-gradient(135deg, #1a1500, #0d0d0d);
   border: 1px solid rgba(201, 168, 76, 0.3);
   border-radius: 18px;
   padding: 1.1rem;
@@ -701,7 +701,7 @@
 .ch-loyalty-bar {
   position: relative;
   height: 8px;
-  background: #222;
+  background: #1c1c1c;
   border-radius: 4px;
   overflow: visible;
   direction: ltr;
@@ -719,8 +719,8 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #222;
-  border: 2px solid #333;
+  background: #1c1c1c;
+  border: 2px solid #262626;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -860,7 +860,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #2a2a2a;
+  background: #242424;
   transition: all 0.2s;
 }
 .booking-step-dot.done {
@@ -1105,7 +1105,7 @@
 }
 
 .booking-summary {
-  background: #161616;
+  background: #121212;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 0.9rem;
@@ -1148,7 +1148,7 @@
 .receipt-upload-area {
   display: block;
   cursor: pointer;
-  border: 2px dashed #333;
+  border: 2px dashed #262626;
   border-radius: 12px;
   overflow: hidden;
   transition: border-color 0.2s;
@@ -1659,7 +1659,7 @@
 }
 
 .cp-code-card {
-  margin: 0 1rem;  background: linear-gradient(135deg, #1a1500, #111);
+  margin: 0 1rem;  background: linear-gradient(135deg, #1a1500, #0d0d0d);
   border: 1px solid rgba(201, 168, 76, 0.3);
   border-radius: 18px;
   padding: 1.1rem;
@@ -1888,7 +1888,7 @@
 .ch-session-status.completed {
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-muted);
-  border: 1px solid #2a2a2a;
+  border: 1px solid #242424;
 }
 .ch-session-status.paid {
   background: rgba(46, 204, 113, 0.15);
@@ -1904,7 +1904,7 @@
 .ch-session-status.cancelled {
   background: rgba(102, 102, 102, 0.1);
   color: #666;
-  border: 1px solid #2a2a2a;
+  border: 1px solid #242424;
 }
 
 /* ===== NOTIFICATIONS TAB ===== */
@@ -2082,7 +2082,7 @@
 }
 .cn-star {
   font-size: 1.6rem;
-  color: #333;
+  color: #262626;
   background: none;
   border: none;
   cursor: pointer;
@@ -2128,8 +2128,8 @@
 }
 .cn-rating-comment-input {
   width: 100%;
-  background: #111;
-  border: 1px solid #2a2a2a;
+  background: #0d0d0d;
+  border: 1px solid #242424;
   border-radius: 10px;
   color: #f4f1ea;
   font-family: 'Cairo', 'Inter', sans-serif;
@@ -2165,7 +2165,7 @@
 }
 .modal-sheet {
   width: 100%;
-  background: #131313;
+  background: #0f0f0f;
   border-radius: 20px 20px 0 0;
   padding: 1.25rem 1.1rem calc(1.25rem + var(--safe-bottom));
   display: flex;
@@ -2179,7 +2179,7 @@
   width: 36px;
   height: 4px;
   border-radius: 2px;
-  background: #333;
+  background: #262626;
   margin: 0 auto -0.25rem;
 }
 .sheet-title {
@@ -2199,7 +2199,7 @@
   gap: 0.4rem;
 }
 .sheet-input {
-  background: #1a1a1a;
+  background: #141414;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.78rem 0.9rem;

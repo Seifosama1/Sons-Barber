@@ -24,8 +24,8 @@
 .confirm-modal-card {
   width: 100%;
   max-width: 380px;
-  background: #111111;
-  border: 1px solid #242424;
+  background: #0d0d0d;
+  border: 1px solid #1e1e1e;
   border-radius: 20px;
   padding: 1.5rem 1.4rem;
   display: flex;
@@ -120,7 +120,7 @@
 .confirm-btn.cancel {
   background: #1c1c1c;
   color: #aaa;
-  border: 1px solid #282828;
+  border: 1px solid #222222;
 }
 
 .confirm-btn.cancel:hover {

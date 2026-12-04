@@ -11,9 +11,9 @@
 .sk-block {
   background: linear-gradient(
     90deg,
-    #141414 25%,
-    #222222 37%,
-    #141414 63%
+    #101010 25%,
+    #1c1c1c 37%,
+    #101010 63%
   );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
@@ -46,7 +46,7 @@
 .sk-shop-card {
   height: 80px;
   border-radius: 18px;
-  background: #111;
+  background: #0d0d0d;
   border: 1px solid #1c1c1c;
   padding: 1rem;
   display: flex;
@@ -62,7 +62,7 @@
 .sk-loyalty-card {
   height: 140px;
   border-radius: 18px;
-  background: #111;
+  background: #0d0d0d;
   border: 1px solid #1c1c1c;
   padding: 1.2rem;
   display: flex;
@@ -73,7 +73,7 @@
 .sk-session-card {
   height: 75px;
   border-radius: 16px;
-  background: #111;
+  background: #0d0d0d;
   border: 1px solid #1c1c1c;
 }
 
@@ -87,7 +87,7 @@
 
 .sk-barber-queue-card {
   border-radius: 18px;
-  background: #111;
+  background: #0d0d0d;
   border: 1px solid #1c1c1c;
   padding: 1.1rem;
   display: flex;
@@ -116,7 +116,7 @@
 /* ===== CLIENT BARBERS SKELETON ===== */
 .sk-barber-card {
   border-radius: 20px;
-  background: #111;
+  background: #0d0d0d;
   border: 1px solid #1c1c1c;
   padding: 1.1rem;
   display: flex;
@@ -127,7 +127,7 @@
 /* ===== CLIENT NOTIFICATIONS SKELETON ===== */
 .sk-notif-card {
   border-radius: 16px;
-  background: #111;
+  background: #0d0d0d;
   border: 1px solid #1c1c1c;
   padding: 1rem 1.1rem;
   display: flex;
@@ -145,7 +145,7 @@
 
 .sk-profile-card {
   border-radius: 18px;
-  background: #111;
+  background: #0d0d0d;
   border: 1px solid #1c1c1c;
   padding: 1.2rem;
 }
