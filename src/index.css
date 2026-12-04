@@ -109,5 +109,5 @@ input, textarea, select { font-size: max(16px, 1rem); }
 
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: #111; }
-::-webkit-scrollbar-thumb { background: #c9a84c44; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #c9a84c88; }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #444; }
