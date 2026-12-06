@@ -155,7 +155,8 @@ export default function DashTab({ user, onNavigateTab }) {
       .select('id, client_id, scheduled_at, rescheduled_at, reschedule_pending, rescheduled_by, status, instapay_image_url, deposit_amount, notes, client:client_id(id, name, phone), services(name), barber:barber_id(name)')
       .or('status.eq.pending,reschedule_pending.eq.true')
       .order('created_at', { ascending: false })
-    setRequests(data || [])
+    const sorted = (data || []).sort((a, b) => (b.reschedule_pending ? 1 : 0) - (a.reschedule_pending ? 1 : 0))
+    setRequests(sorted)
     setLoadingReq(false)
   }
 
@@ -834,9 +835,30 @@ function InlineRequestCard({ req, onApprove, onReject, onViewDetail }) {
               </button>
             </>
           ) : (
-            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--gold, #c9a84c)', padding: '0.25rem 0.6rem', borderRadius: 999, background: 'rgba(201,168,76,0.14)', border: '1px solid rgba(201,168,76,0.35)' }}>
-              ⏰ إعادة جدولة
-            </span>
+            <button
+              type="button"
+              onClick={onViewDetail}
+              title="عرض طلب إعادة الجدولة"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                color: 'var(--gold, #c9a84c)',
+                padding: '0.35rem 0.7rem',
+                borderRadius: 999,
+                background: 'rgba(201,168,76,0.14)',
+                border: '1px solid rgba(201,168,76,0.38)',
+                cursor: 'pointer',
+              }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 14, height: 14 }}>
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <span>عرض</span>
+            </button>
           )}
         </div>
       </div>
