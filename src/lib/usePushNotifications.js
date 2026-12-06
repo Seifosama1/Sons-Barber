@@ -1,7 +1,7 @@
 /**
  * Push notification helpers for barbers (Web Push / PWA)
  */
-import { supabase } from './supabase'
+import { supabase, supabaseAdmin } from './supabase'
 
 const VAPID_PUBLIC_KEY  = import.meta.env.VITE_VAPID_PUBLIC_KEY
 const SUPABASE_URL      = import.meta.env.VITE_SUPABASE_URL
@@ -159,5 +159,150 @@ export async function notifyAdminBooking({ clientName, barberName } = {}) {
     })
   } catch (err) {
     console.warn('[push] notifyAdminBooking FCM failed:', err.message)
+  }
+}
+
+function buildRescheduleRequestText(lang, clientName, oldTime, newTime) {
+  return lang === 'en'
+    ? {
+        title: 'Reschedule Request 📅',
+        body: `${clientName} wants to change their appointment from ${oldTime} to ${newTime}`,
+      }
+    : {
+        title: 'طلب إعادة جدولة 📅',
+        body: `${clientName} يريد تغيير موعده من ${oldTime} إلى ${newTime}`,
+      }
+}
+
+/**
+ * Notify admin & barber when a client requests an appointment reschedule.
+ */
+export async function notifyRescheduleRequest({
+  clientName,
+  oldTime,
+  newTime,
+  adminUserId,
+  barberId,
+  appointmentId,
+  barberLang = 'ar',
+  adminLang = 'ar',
+} = {}) {
+  const db = supabaseAdmin || supabase
+  const adminText = buildRescheduleRequestText(adminLang, clientName, oldTime, newTime)
+  const barberText = buildRescheduleRequestText(barberLang, clientName, oldTime, newTime)
+
+  const rows = []
+  if (adminUserId) {
+    rows.push({
+      target_user_id: adminUserId,
+      title: adminText.title,
+      body: adminText.body,
+      type: 'reschedule_requested',
+      action_url: appointmentId ? String(appointmentId) : null,
+      is_read: false,
+    })
+  }
+  if (barberId) {
+    rows.push({
+      target_user_id: barberId,
+      title: barberText.title,
+      body: barberText.body,
+      type: 'reschedule_requested',
+      action_url: appointmentId ? String(appointmentId) : null,
+      is_read: false,
+    })
+  }
+
+  if (rows.length > 0) {
+    try {
+      await db.from('notifications').insert(rows)
+    } catch (err) {
+      console.warn('[push] notifyRescheduleRequest insert failed:', err.message)
+    }
+  }
+
+  const fcmData = { tab: 'dash', appointment_id: String(appointmentId || '') }
+
+  try {
+    await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetRole: 'admin',
+        title: adminText.title,
+        body: adminText.body,
+        data: fcmData,
+      }),
+    })
+  } catch (err) {
+    console.warn('[push] notifyRescheduleRequest admin FCM failed:', err.message)
+  }
+
+  if (barberId) {
+    try {
+      await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUserId: barberId,
+          title: barberText.title,
+          body: barberText.body,
+          data: fcmData,
+        }),
+      })
+    } catch (err) {
+      console.warn('[push] notifyRescheduleRequest barber FCM failed:', err.message)
+    }
+  }
+}
+
+/**
+ * Notify client when admin/barber approves or rejects a reschedule request.
+ */
+export async function notifyRescheduleAction({
+  approved,
+  clientId,
+  newTime,
+  originalTime,
+  appointmentId,
+  clientLang = 'ar',
+} = {}) {
+  if (!clientId) return
+
+  const isEn = clientLang === 'en'
+  const title = approved
+    ? (isEn ? 'Reschedule Approved ✅' : 'تم قبول طلب إعادة الجدولة ✅')
+    : (isEn ? 'Reschedule Rejected ❌' : 'تم رفض طلب إعادة الجدولة ❌')
+  const body = approved
+    ? (isEn ? `Your new appointment time is confirmed: ${newTime}` : `تم تأكيد موعدك الجديد: ${newTime}`)
+    : (isEn ? `Your original appointment time remains: ${originalTime}` : `سيبقى موعدك الأصلي: ${originalTime}`)
+
+  const db = supabaseAdmin || supabase
+  try {
+    await db.from('notifications').insert({
+      target_user_id: clientId,
+      title,
+      body,
+      type: approved ? 'reschedule_approved' : 'reschedule_rejected',
+      action_url: appointmentId ? String(appointmentId) : null,
+      is_read: false,
+    })
+  } catch (err) {
+    console.warn('[push] notifyRescheduleAction insert failed:', err.message)
+  }
+
+  try {
+    await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetUserId: clientId,
+        title,
+        body,
+        data: { tab: 'notifications', appointment_id: String(appointmentId || '') },
+      }),
+    })
+  } catch (err) {
+    console.warn('[push] notifyRescheduleAction FCM failed:', err.message)
   }
 }

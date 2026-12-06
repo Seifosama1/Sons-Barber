@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
-import { notifyClientPush } from '../lib/usePushNotifications'
+import { notifyClientPush, notifyRescheduleAction } from '../lib/usePushNotifications'
 import { bookingApprovedText, bookingRejectedText } from '../lib/notifText'
-import { serviceInsert } from '../lib/serviceDb'
+import { serviceInsert, serviceSelect } from '../lib/serviceDb'
+import { useLang } from '../context/LanguageContext'
 import ServicesSection from './ServicesSection'
 
 const DAYS_AR   = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
@@ -21,7 +22,26 @@ function formatHour(h) {
   return `${h - 12} م`
 }
 
+function formatApptTimeDash(iso, lang = 'ar') {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const today = new Date()
+  const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1)
+  const dayLabel =
+    d.toDateString() === today.toDateString()
+      ? (lang === 'ar' ? 'اليوم' : 'Today')
+      : d.toDateString() === tomorrow.toDateString()
+      ? (lang === 'ar' ? 'غداً' : 'Tomorrow')
+      : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
+  const h = d.getHours()
+  const m = String(d.getMinutes()).padStart(2, '0')
+  const period = h < 12 ? (lang === 'ar' ? 'ص' : 'AM') : (lang === 'ar' ? 'م' : 'PM')
+  const h12 = h % 12 || 12
+  return `${dayLabel}, ${h12}:${m} ${period}`
+}
+
 export default function DashTab({ user, onNavigateTab }) {
+  const { lang } = useLang()
   const [showHoursEditor, setShowHoursEditor] = useState(false)
   const [showAllRequests, setShowAllRequests] = useState(false)
   const [detailReq, setDetailReq]             = useState(null)
@@ -130,13 +150,43 @@ export default function DashTab({ user, onNavigateTab }) {
 
   async function fetchRequests() {
     setLoadingReq(true)
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('appointments')
-      .select('id, scheduled_at, status, instapay_image_url, deposit_amount, notes, client:client_id(id, name, phone), services(name), barber:barber_id(name)')
-      .eq('status', 'pending')
+      .select('id, client_id, scheduled_at, rescheduled_at, reschedule_pending, rescheduled_by, status, instapay_image_url, deposit_amount, notes, client:client_id(id, name, phone), services(name), barber:barber_id(name)')
+      .or('status.eq.pending,reschedule_pending.eq.true')
       .order('created_at', { ascending: false })
     setRequests(data || [])
     setLoadingReq(false)
+  }
+
+  async function handleRescheduleAction(req, approved) {
+    if (!req?.id) return
+    const update = approved
+      ? { scheduled_at: req.rescheduled_at, rescheduled_at: null, reschedule_pending: false, rescheduled_by: null }
+      : { rescheduled_at: null, reschedule_pending: false, rescheduled_by: null }
+
+    await supabase.from('appointments').update(update).eq('id', req.id)
+
+    const targetClientId = req.client_id || req.client?.id
+    let clientLang = 'ar'
+    if (targetClientId) {
+      const { data: profRows } = await serviceSelect(`profiles?select=lang&id=eq.${targetClientId}&limit=1`)
+      clientLang = profRows?.[0]?.lang || 'ar'
+    }
+
+    await notifyRescheduleAction({
+      approved,
+      clientId:      targetClientId,
+      newTime:       formatApptTimeDash(req.rescheduled_at, clientLang),
+      originalTime:  formatApptTimeDash(req.scheduled_at, clientLang),
+      appointmentId: req.id,
+      clientLang,
+    })
+
+    setDetailReq(null)
+    fetchRequests()
+    fetchStats()
+    if (selectedBarber) fetchAppointments()
   }
 
   /* ── Actions ── */
@@ -405,7 +455,9 @@ export default function DashTab({ user, onNavigateTab }) {
         {detailReq && (
           <RequestDetailModal
             req={detailReq}
+            lang={lang}
             onClose={() => setDetailReq(null)}
+            onRescheduleAction={(approved) => handleRescheduleAction(detailReq, approved)}
             onApprove={() => {
               reviewRequest(detailReq.id, 'confirmed')
               setDetailReq(null)
@@ -423,7 +475,7 @@ export default function DashTab({ user, onNavigateTab }) {
 }
 
 /* ── Request Detail Sheet & 16:9 Modal Preview ── */
-function RequestDetailModal({ req, onClose, onApprove, onReject }) {
+function RequestDetailModal({ req, lang = 'ar', onClose, onApprove, onReject, onRescheduleAction }) {
   const [receiptUrl, setReceiptUrl] = useState(null)
   const [loadingImg, setLoadingImg] = useState(false)
   const [preview169, setPreview169] = useState(false)
@@ -558,7 +610,55 @@ function RequestDetailModal({ req, onClose, onApprove, onReject }) {
             )}
           </div>
 
-          {/* Actions */}
+          {/* Reschedule Request Banner */}
+          {req.reschedule_pending && (
+            <div
+              className="reschedule-request-banner"
+              style={{
+                background: 'rgba(201,168,76,0.1)',
+                border: '1px solid rgba(201,168,76,0.4)',
+                borderRadius: 14,
+                padding: '0.9rem 1rem',
+                marginBottom: '1rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.6rem',
+              }}
+            >
+              <span style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--gold, #c9a84c)' }}>
+                ⏰ {lang === 'ar' ? 'طلب إعادة جدولة' : 'Reschedule Request'}
+              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', color: '#ddd' }}>
+                <span>{lang === 'ar' ? 'من:' : 'From:'} <strong dir="ltr">{formatApptTimeDash(req.scheduled_at, lang)}</strong></span>
+                <span>{lang === 'ar' ? 'إلى:' : 'To:'} <strong dir="ltr" style={{ color: 'var(--gold, #c9a84c)' }}>{formatApptTimeDash(req.rescheduled_at, lang)}</strong></span>
+              </div>
+              <div className="reschedule-actions" style={{ display: 'flex', gap: '0.6rem', marginTop: '0.25rem' }}>
+                <button
+                  className="req-btn reject"
+                  style={{ flex: 1 }}
+                  disabled={!!acting}
+                  onClick={() => handleAct(() => onRescheduleAction?.(false), 'resched_reject')}
+                >
+                  {acting === 'resched_reject'
+                    ? <span className="btn-spinner" style={{ width: 16, height: 16, borderTopColor: '#e74c3c' }} />
+                    : (lang === 'ar' ? 'رفض' : 'Reject')}
+                </button>
+                <button
+                  className="req-btn approve"
+                  style={{ flex: 1 }}
+                  disabled={!!acting}
+                  onClick={() => handleAct(() => onRescheduleAction?.(true), 'resched_approve')}
+                >
+                  {acting === 'resched_approve'
+                    ? <span className="btn-spinner" style={{ width: 16, height: 16, borderTopColor: '#000' }} />
+                    : (lang === 'ar' ? 'قبول' : 'Approve')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Actions (only for pending new booking requests) */}
+          {req.status === 'pending' && (
           <div className="req-sheet-actions">
             <button
               className="req-btn reject"
@@ -579,6 +679,7 @@ function RequestDetailModal({ req, onClose, onApprove, onReject }) {
                 : 'قبول'}
             </button>
           </div>
+          )}
         </div>
       </div>
 
@@ -690,7 +791,21 @@ function InlineRequestCard({ req, onApprove, onReject, onViewDetail }) {
   }
 
   return (
-    <div className="irc-card" onClick={onViewDetail}>
+    <div className="irc-card" onClick={onViewDetail} style={{ position: 'relative' }}>
+      {req.reschedule_pending && (
+        <span
+          style={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            background: '#ef4444',
+            boxShadow: '0 0 6px rgba(239, 68, 68, 0.85)',
+          }}
+        />
+      )}
       {/* Left: big time */}
       <div className="irc-time-block">
         <span className="irc-time">{timeStr}</span>
@@ -707,14 +822,22 @@ function InlineRequestCard({ req, onApprove, onReject, onViewDetail }) {
           </span>
         </div>
         <div className="irc-btns" onClick={e => e.stopPropagation()}>
-          <button className="irc-btn reject" disabled={!!acting}
-            onClick={() => act(onReject, 'reject')}>
-            {acting === 'reject' ? <span className="btn-spinner" style={{width:14,height:14,borderTopColor:'#e74c3c'}} /> : 'رفض'}
-          </button>
-          <button className="irc-btn approve" disabled={!!acting}
-            onClick={() => act(onApprove, 'approve')}>
-            {acting === 'approve' ? <span className="btn-spinner" style={{width:14,height:14,borderTopColor:'#000'}} /> : 'قبول'}
-          </button>
+          {req.status === 'pending' ? (
+            <>
+              <button className="irc-btn reject" disabled={!!acting}
+                onClick={() => act(onReject, 'reject')}>
+                {acting === 'reject' ? <span className="btn-spinner" style={{width:14,height:14,borderTopColor:'#e74c3c'}} /> : 'رفض'}
+              </button>
+              <button className="irc-btn approve" disabled={!!acting}
+                onClick={() => act(onApprove, 'approve')}>
+                {acting === 'approve' ? <span className="btn-spinner" style={{width:14,height:14,borderTopColor:'#000'}} /> : 'قبول'}
+              </button>
+            </>
+          ) : (
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--gold, #c9a84c)', padding: '0.25rem 0.6rem', borderRadius: 999, background: 'rgba(201,168,76,0.14)', border: '1px solid rgba(201,168,76,0.35)' }}>
+              ⏰ إعادة جدولة
+            </span>
+          )}
         </div>
       </div>
     </div>

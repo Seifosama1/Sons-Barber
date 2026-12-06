@@ -3,7 +3,8 @@ import { useAuth } from '../context/AuthContext'
 import { useLang } from '../context/LanguageContext'
 import { supabase } from '../lib/supabase'
 import { serviceUpload } from '../lib/storageUpload'
-import { serviceUpdate } from '../lib/serviceDb'
+import { serviceUpdate, serviceSelect } from '../lib/serviceDb'
+import { notifyRescheduleRequest } from '../lib/usePushNotifications'
 import Toast from '../components/Toast'
 import { ClientProfileSkeleton } from '../components/ClientSkeletons'
 
@@ -45,7 +46,7 @@ export default function ClientProfile({ user, onOpenSettings }) {
   async function fetchNextAppointment() {
     const { data } = await supabase
       .from('appointments')
-      .select('id, scheduled_at, barber:barber_id(name), services(name, price)')
+      .select('id, barber_id, scheduled_at, reschedule_pending, rescheduled_at, barber:barber_id(name), services(name, price)')
       .eq('client_id', user.id)
       .eq('status', 'confirmed')
       .gte('scheduled_at', new Date().toISOString())
@@ -240,14 +241,30 @@ export default function ClientProfile({ user, onOpenSettings }) {
           <div className="cp-next-appt-detail">
             {nextAppt.services?.name} {lang === 'ar' ? 'مع' : 'with'} {nextAppt.barber?.name}
           </div>
-          <div className="cp-next-appt-actions">
-            <button className="cp-next-reschedule-btn" onClick={() => setShowReschedule(true)}>
-              {lang === 'ar' ? 'إعادة الجدولة' : 'Reschedule'}
-            </button>
-            <button className="cp-next-cancel-btn" onClick={() => setShowCancelConfirm(true)}>
-              {lang === 'ar' ? 'إلغاء' : 'Cancel'}
-            </button>
-          </div>
+          {nextAppt.reschedule_pending ? (
+            <div style={{ marginTop: '0.65rem', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0.35rem 0.85rem', borderRadius: 999, background: 'rgba(201,168,76,0.15)', border: '1px solid rgba(201,168,76,0.45)', color: 'var(--gold, #c9a84c)', fontSize: '0.78rem', fontWeight: 700 }}>
+              <span>⏳</span>
+              <span>{lang === 'ar' ? 'قيد المراجعة' : 'Pending Review'}</span>
+            </div>
+          ) : (
+            <div className="cp-next-appt-actions">
+              <button
+                className="cp-next-reschedule-btn"
+                onClick={() => {
+                  if (nextAppt.reschedule_pending) {
+                    setToast({ msg: lang === 'ar' ? 'لديك طلب إعادة جدولة قيد المراجعة' : 'You already have a reschedule request under review', type: 'info' })
+                    return
+                  }
+                  setShowReschedule(true)
+                }}
+              >
+                {lang === 'ar' ? 'إعادة الجدولة' : 'Reschedule'}
+              </button>
+              <button className="cp-next-cancel-btn" onClick={() => setShowCancelConfirm(true)}>
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -411,12 +428,14 @@ export default function ClientProfile({ user, onOpenSettings }) {
       {showReschedule && nextAppt && (
         <RescheduleSheet
           appt={nextAppt}
+          user={user}
           lang={lang}
+          formatApptTime={formatApptTime}
           onClose={() => setShowReschedule(false)}
           onRescheduled={(newTime) => {
             setShowReschedule(false)
-            setNextAppt(prev => ({ ...prev, scheduled_at: newTime }))
-            setToast({ msg: lang === 'ar' ? 'تم تحديث الموعد' : 'Appointment updated', type: 'success' })
+            setNextAppt(prev => ({ ...prev, reschedule_pending: true, rescheduled_at: newTime }))
+            setToast({ msg: lang === 'ar' ? 'تم إرسال طلب إعادة الجدولة' : 'Reschedule request sent', type: 'success' })
           }}
         />
       )}
@@ -427,7 +446,7 @@ export default function ClientProfile({ user, onOpenSettings }) {
 }
 
 /* ── Reschedule Sheet ── */
-function RescheduleSheet({ appt, lang, onClose, onRescheduled }) {
+function RescheduleSheet({ appt, user, lang, formatApptTime, onClose, onRescheduled }) {
   const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   const DAYS_SHORT_AR = ['أحد', 'اثن', 'ثلا', 'أرب', 'خمس', 'جمع', 'سبت']
   const MONTHS_AR = ['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
@@ -440,6 +459,28 @@ function RescheduleSheet({ appt, lang, onClose, onRescheduled }) {
   const [selHour, setSelHour] = useState(new Date(appt.scheduled_at).getHours())
   const [selMin, setSelMin]   = useState(new Date(appt.scheduled_at).getMinutes())
   const [saving, setSaving]   = useState(false)
+  const [bookedSlots, setBookedSlots] = useState(new Set())
+
+  useEffect(() => {
+    let active = true
+    async function loadBooked() {
+      if (!appt?.barber_id) return
+      const start = new Date(selDay); start.setHours(0, 0, 0, 0)
+      const end   = new Date(selDay); end.setHours(23, 59, 59, 999)
+      const { data } = await serviceSelect(
+        `appointments?select=id,scheduled_at&barber_id=eq.${appt.barber_id}&status=in.(pending,confirmed)&id=neq.${appt.id}&scheduled_at=gte.${start.toISOString()}&scheduled_at=lte.${end.toISOString()}`
+      )
+      if (!active) return
+      const taken = new Set()
+      ;(data || []).forEach(r => {
+        const d = new Date(r.scheduled_at)
+        taken.add(`${d.getHours()}:${d.getMinutes()}`)
+      })
+      setBookedSlots(taken)
+    }
+    loadBooked()
+    return () => { active = false }
+  }, [selDay, appt?.barber_id, appt?.id])
 
   // Time slots every 30 min 8am-10pm
   const TIME_SLOTS = []
@@ -469,9 +510,48 @@ function RescheduleSheet({ appt, lang, onClose, onRescheduled }) {
     setSaving(true)
     const newDate = new Date(selDay)
     newDate.setHours(selHour, selMin, 0, 0)
-    await supabase.from('appointments').update({ scheduled_at: newDate.toISOString() }).eq('id', appt.id)
+    const newIso = newDate.toISOString()
+
+    // Step A: update appointment with pending reschedule
+    const { error: updErr } = await supabase
+      .from('appointments')
+      .update({
+        rescheduled_at:     newIso,
+        reschedule_pending: true,
+        rescheduled_by:     'client',
+      })
+      .eq('id', appt.id)
+      .eq('reschedule_pending', false)
+
+    if (updErr) {
+      setSaving(false)
+      return
+    }
+
+    // Step B: fetch admin user id & language
+    const { data: adminRows } = await serviceSelect('profiles?select=id,lang&role=eq.admin&limit=1')
+    const adminProfile = adminRows?.[0] || null
+
+    // Step C: fetch barber language
+    const { data: barberRows } = appt.barber_id
+      ? await serviceSelect(`profiles?select=id,lang&id=eq.${appt.barber_id}&limit=1`)
+      : { data: [] }
+    const barberProfile = barberRows?.[0] || null
+
+    // Step D: notify admin & barber
+    await notifyRescheduleRequest({
+      clientName:    user?.name || (lang === 'ar' ? 'عميل' : 'Client'),
+      oldTime:       formatApptTime(appt.scheduled_at),
+      newTime:       formatApptTime(newIso),
+      adminUserId:   adminProfile?.id,
+      barberId:      appt.barber_id,
+      appointmentId: appt.id,
+      adminLang:     adminProfile?.lang || 'ar',
+      barberLang:    barberProfile?.lang || 'ar',
+    })
+
     setSaving(false)
-    onRescheduled(newDate.toISOString())
+    onRescheduled(newIso)
   }
 
   const origLabel = (() => {
@@ -542,11 +622,25 @@ function RescheduleSheet({ appt, lang, onClose, onRescheduled }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
             {TIME_SLOTS.map(({ h, m }) => {
               const isSel = h === selHour && m === selMin
+              const isBooked = bookedSlots.has(`${h}:${m}`)
               return (
                 <button
                   key={`${h}:${m}`}
-                  onClick={() => { setSelHour(h); setSelMin(m) }}
-                  style={{ padding: '0.6rem 0', borderRadius: 10, border: `1px solid ${isSel ? 'var(--gold)' : '#2a2a2a'}`, background: isSel ? 'var(--gold)' : '#161616', color: isSel ? '#000' : '#fff', fontWeight: isSel ? 700 : 400, fontSize: '0.82rem', cursor: 'pointer', direction: 'ltr' }}
+                  disabled={isBooked}
+                  onClick={() => { if (!isBooked) { setSelHour(h); setSelMin(m) } }}
+                  style={{
+                    padding: '0.6rem 0',
+                    borderRadius: 10,
+                    border: `1px solid ${isSel ? 'var(--gold)' : '#2a2a2a'}`,
+                    background: isBooked ? '#121212' : isSel ? 'var(--gold)' : '#161616',
+                    color: isBooked ? '#555' : isSel ? '#000' : '#fff',
+                    fontWeight: isSel ? 700 : 400,
+                    fontSize: '0.82rem',
+                    cursor: isBooked ? 'not-allowed' : 'pointer',
+                    opacity: isBooked ? 0.45 : 1,
+                    textDecoration: isBooked ? 'line-through' : 'none',
+                    direction: 'ltr',
+                  }}
                 >
                   {timeLabel(h, m)}
                 </button>
