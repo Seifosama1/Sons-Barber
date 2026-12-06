@@ -59,6 +59,7 @@ export default function ClientBarbers({ user, onNavigateTab }) {
           barber={selectedBarber}
           onClose={() => setSelectedBarber(null)}
           currentUserId={user?.id}
+          user={user}
           onNavigateTab={onNavigateTab}
         />
       )}

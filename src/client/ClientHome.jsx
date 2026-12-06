@@ -18,68 +18,53 @@ export default function ClientHome({ user, onNavigateTab }) {
   const [showBooking, setShowBooking] = useState(false)
   const [toast, setToast] = useState(null)
   const [showAllSessions, setShowAllSessions] = useState(false)
+  const [showAllBarbers, setShowAllBarbers] = useState(false)
+  const [codeCopied, setCodeCopied] = useState(false)
+
+  // Next appointment state (copied from ClientProfile)
+  const [nextAppt, setNextAppt]               = useState(null)
+  const [showReschedule, setShowReschedule]   = useState(false)
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false)
+  const [cancellingAppt, setCancellingAppt]   = useState(false)
+  const [apptCountdown, setApptCountdown]     = useState('')
 
   // Carousel refs for auto-moving services strip and scrollable barbers strip
   const servicesStripRef = useRef(null)
   const barbersStripRef = useRef(null)
-  const [canScrollBarbersLeft, setCanScrollBarbersLeft] = useState(false)
-  const [canScrollBarbersRight, setCanScrollBarbersRight] = useState(false)
 
-  // Auto-scrolling services slideshow
+  // Auto-scrolling services slideshow — throttled to ~20fps via setInterval
   useEffect(() => {
     const el = servicesStripRef.current
     if (!el || services.length <= 1) return
 
-    let animationId
     let isPaused = false
     let pauseTimeout = null
 
     const handleUserInteraction = () => {
       isPaused = true
       clearTimeout(pauseTimeout)
-      pauseTimeout = setTimeout(() => {
-        isPaused = false
-      }, 2400)
+      pauseTimeout = setTimeout(() => { isPaused = false }, 2400)
     }
 
     const events = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'mouseenter']
     events.forEach(evt => el.addEventListener(evt, handleUserInteraction, { passive: true }))
 
-    let lastTime = performance.now()
-    const speed = 0.45 // pixels per frame
-
-    function step(currentTime) {
-      const delta = currentTime - lastTime
-      lastTime = currentTime
-
-      if (!isPaused && el) {
-        // Handle both RTL and LTR scroll
-        const maxScroll = el.scrollWidth - el.clientWidth
-        if (maxScroll > 0) {
-          if (lang === 'ar') {
-            // For RTL in standard browsers, scrollLeft can be negative or positive depending on engine
-            // scrollBy smooth increment
-            if (Math.abs(el.scrollLeft) >= maxScroll - 1) {
-              el.scrollLeft = 0
-            } else {
-              el.scrollLeft += (lang === 'ar' ? -1 : 1) * speed
-            }
-          } else {
-            if (el.scrollLeft >= maxScroll - 1) {
-              el.scrollLeft = 0
-            } else {
-              el.scrollLeft += speed
-            }
-          }
-        }
+    const speed = 1.2 // pixels per tick (50ms = ~24px/s)
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'hidden' || isPaused || !el) return
+      const maxScroll = el.scrollWidth - el.clientWidth
+      if (maxScroll <= 0) return
+      if (lang === 'ar') {
+        if (Math.abs(el.scrollLeft) >= maxScroll - 1) { el.scrollLeft = 0 }
+        else { el.scrollLeft -= speed }
+      } else {
+        if (el.scrollLeft >= maxScroll - 1) { el.scrollLeft = 0 }
+        else { el.scrollLeft += speed }
       }
-      animationId = requestAnimationFrame(step)
-    }
-
-    animationId = requestAnimationFrame(step)
+    }, 50)
 
     return () => {
-      cancelAnimationFrame(animationId)
+      clearInterval(intervalId)
       clearTimeout(pauseTimeout)
       events.forEach(evt => el.removeEventListener(evt, handleUserInteraction))
     }
@@ -137,7 +122,8 @@ export default function ClientHome({ user, onNavigateTab }) {
       fetchShopSettings(),
       fetchServices(),
       fetchBarbers(),
-      fetchRecentSessions()
+      fetchRecentSessions(),
+      fetchNextAppointment(),
     ]).finally(() => {
       setLoading(false)
     })
@@ -183,6 +169,45 @@ export default function ClientHome({ user, onNavigateTab }) {
       .order('name')
     if (data) setBarbers(data)
   }
+
+  // ── Next appointment ──
+  async function fetchNextAppointment() {
+    const { data } = await supabase
+      .from('appointments')
+      .select('id, scheduled_at, barber:barber_id(name), services(name, price)')
+      .eq('client_id', user.id)
+      .eq('status', 'confirmed')
+      .gte('scheduled_at', new Date().toISOString())
+      .order('scheduled_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
+    setNextAppt(data || null)
+  }
+
+  async function handleCancelAppt() {
+    if (!nextAppt) return
+    setCancellingAppt(true)
+    await supabase.from('appointments').update({ status: 'cancelled' }).eq('id', nextAppt.id)
+    setNextAppt(null)
+    setShowCancelConfirm(false)
+    setCancellingAppt(false)
+    setToast({ msg: lang === 'ar' ? 'تم إلغاء الموعد' : 'Appointment cancelled', type: 'success' })
+    fetchRecentSessions()
+  }
+
+  useEffect(() => {
+    if (!nextAppt) { setApptCountdown(''); return }
+    function update() {
+      const diff = new Date(nextAppt.scheduled_at) - new Date()
+      if (diff <= 0) { setApptCountdown(''); return }
+      const h = Math.floor(diff / 3600000)
+      const m = Math.floor((diff % 3600000) / 60000)
+      setApptCountdown(h > 0 ? `in ${h}h ${m}m` : `in ${m}m`)
+    }
+    update()
+    const id = setInterval(update, 60000)
+    return () => clearInterval(id)
+  }, [nextAppt])
 
   async function fetchRecentSessions() {
     // 1. Fetch appointments
@@ -269,40 +294,95 @@ export default function ClientHome({ user, onNavigateTab }) {
 
   return (
     <div className="ch-page">
-      {/* ── 1. Top Header: Greeting + Shop Status Pill ── */}
+      {/* ── 1. Top Header: Greeting + Shop Status ── */}
       <header className="ch-head">
         <div className="ch-greeting">
           <div className="ch-greeting-hi">
-            {t('greeting')} <br /><span>{firstName}</span>
+            {t('greeting')}, <span>{firstName}</span>
           </div>
-          <div className="ch-greeting-sub">{t('greetingSub')}</div>
         </div>
-
         <div className="ch-head-status">
-          <div className={`ch-status-pill ${shopSettings.is_open ? 'open' : 'closed'}`}>
-            <span className={`ch-status-dot-pulse ${shopSettings.is_open ? 'open' : 'closed'}`} />
-            {shopSettings.is_open ? t('shopOpen') : t('shopClosed')}
-          </div>
+          <span className={`ch-status-dot-pulse ${shopSettings.is_open ? 'open' : 'closed'}`} />
           <span className="ch-head-hours">
-            {shopSettings.open_time} &ndash; {shopSettings.close_time}
+            {shopSettings.is_open
+              ? (lang === 'ar' ? `مفتوح اليوم حتى ${shopSettings.close_time}` : `Open today until ${shopSettings.close_time}`)
+              : (lang === 'ar' ? `مغلق · يفتح الساعة ${shopSettings.open_time}` : `Closed · opens at ${shopSettings.open_time}`)}
           </span>
         </div>
       </header>
 
-      {/* ── 2. Action Buttons: Book Appointment + Join Waitlist Side by Side ── */}
-      <div className="ch-actions-grid">
-        <button className="ch-action-btn book" onClick={() => setShowBooking(true)}>
-          <CalendarIcon />
-          <span>{t('bookNow')}</span>
-        </button>
+      {/* ── 2. Next Appointment Card ── */}
+      <div className="ch-next-appt-card" style={{ direction: 'ltr' }}>
+        {nextAppt ? (
+          <>
+            <div className="ch-next-appt-label">{lang === 'ar' ? 'الموعد القادم' : 'Next appointment'}</div>
+            <div className="ch-next-appt-row">
+              <div className="ch-next-appt-datetime">{formatApptTime(nextAppt.scheduled_at)}</div>
+              {apptCountdown && <div className="ch-next-appt-countdown">{apptCountdown}</div>}
+            </div>
+            <div className="ch-next-appt-barber">
+              {nextAppt.services?.name} {lang === 'ar' ? 'مع' : 'with'} {nextAppt.barber?.name}
+            </div>
+            <div className="ch-next-appt-actions">
+              <button className="ch-next-appt-reschedule" onClick={() => setShowReschedule(true)}>
+                {lang === 'ar' ? 'إعادة جدولة' : 'Reschedule'}
+              </button>
+              <button className="ch-next-appt-cancel" onClick={() => setShowCancelConfirm(true)}>
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="ch-next-appt-empty">
+            <span className="ch-next-appt-empty-icon"><CalendarIcon /></span>
+            <span>{lang === 'ar' ? 'لا يوجد موعد قادم' : 'No upcoming appointment'}</span>
+          </div>
+        )}
+      </div>
 
+      {/* ── 3. Book + Quick Actions ── */}
+      {/* Big gold book button */}
+      <button className="ch-book-big-btn" onClick={() => setShowBooking(true)}>
+        {t('bookNow')}
+      </button>
+
+      {/* Quick action rows card */}
+      <div className="ch-quick-card">
+        {/* Join live queue row — always shown */}
         <button
-          className="ch-action-btn waitlist"
+          className="ch-quick-row"
           onClick={() => onNavigateTab ? onNavigateTab('waitlist') : null}
         >
-          <QueueIconSm />
-          <span>{t('joinLiveWaitlist')}</span>
+          <div className="ch-quick-row-left">
+            <span style={{ color: 'var(--gold)', display: 'flex' }}><QueueIconSm /></span>
+            <div className="ch-quick-row-text">
+              <span className="ch-quick-row-title">{lang === 'ar' ? 'انضم لقائمة الانتظار' : 'Join the live queue'}</span>
+            </div>
+          </div>
+          <ChevronRightIcon />
         </button>
+
+        {/* Book same again — only if there's a previous session */}
+        {recentSessions.length > 0 && (
+          <>
+            <div className="ch-quick-divider" />
+            <button
+              className="ch-quick-row"
+              onClick={() => setShowBooking(true)}
+            >
+              <div className="ch-quick-row-left">
+                <RebookIcon />
+                <div className="ch-quick-row-text">
+                  <span className="ch-quick-row-title">{lang === 'ar' ? 'احجز نفس الخدمة' : 'Book the same again'}</span>
+                  <span className="ch-quick-row-sub">
+                    {recentSessions[0]?.services?.name || ''}{recentSessions[0]?.barber?.name ? ` · ${recentSessions[0].barber.name}` : ''}
+                  </span>
+                </div>
+              </div>
+              <ChevronRightIcon />
+            </button>
+          </>
+        )}
       </div>
 
       {/* ── 3. Services and Offers Strip ── */}
@@ -360,38 +440,21 @@ export default function ClientHome({ user, onNavigateTab }) {
         </section>
       )}
 
-      {/* ── 4. Available Barbers (View Only with Arrow Controls) ── */}
+      {/* ── 4. Available Barbers ── */}
       {barbers.length > 0 && (
         <section>
-          <div className="ch-sec-hdr">
-            <div className="ch-sec-hdr-left">
-              <small>
-                {freeBarbersCount > 0
-                  ? (lang === 'ar' ? `${freeBarbersCount} متاحين الآن` : `${freeBarbersCount} free now`)
-                  : (lang === 'ar' ? 'طاقم الحلاقين' : 'Barbers team')}
-              </small>
-              <div className="ch-carousel-arrows">
-                <button
-                  type="button"
-                  className="ch-arrow-btn"
-                  onClick={() => scrollBarbers('right')}
-                  aria-label="السابق"
-                  title="السابق"
-                >
-                  <ChevronRightIcon />
-                </button>
-                <button
-                  type="button"
-                  className="ch-arrow-btn"
-                  onClick={() => scrollBarbers('left')}
-                  aria-label="التالي"
-                  title="التالي"
-                >
-                  <ChevronLeftIcon />
-                </button>
-              </div>
-            </div>
-            <h3>{lang === 'ar' ? 'الحلاقون المتاحون' : 'Available Barbers'}</h3>
+          <div className="ch-sec-hdr" style={{ direction: 'ltr', textAlign: 'left' }}>
+            <h3 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1rem', fontWeight: 700 }}>
+              {lang === 'ar' ? 'متاحون الآن' : 'Available now'}
+              {freeBarbersCount > 0 && (
+                <span style={{ color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '0.82rem', fontWeight: 400, marginLeft: 6 }}>
+                  ({freeBarbersCount})
+                </span>
+              )}
+            </h3>
+            <button className="ch-see-all-btn" onClick={() => setShowAllBarbers(true)}>
+              {lang === 'ar' ? 'عرض الكل' : 'See all'}
+            </button>
           </div>
 
           <div
@@ -403,19 +466,11 @@ export default function ClientHome({ user, onNavigateTab }) {
             {barbers.map(barber => {
               const isOff = !barber.is_active
               const isBusy = barber.is_active && !!barber.on_seat_client_id
-
-              const statusText = isOff
-                ? (lang === 'ar' ? 'غير متاح' : 'Off today')
-                : isBusy
-                ? (lang === 'ar' ? 'مشغول' : 'Busy')
-                : (lang === 'ar' ? 'متاح الآن' : 'Free now')
-
               return (
                 <div
                   key={barber.id}
                   className={`ch-barber-chip ${isBusy ? 'busy' : ''} ${isOff ? 'off' : ''}`}
                   onClick={() => setSelectedBarber(barber)}
-                  style={{ cursor: 'pointer' }}
                 >
                   <div className="ch-barber-av">
                     {barber.avatar_url ? (
@@ -426,7 +481,6 @@ export default function ClientHome({ user, onNavigateTab }) {
                     <span className="ch-barber-av-dot" />
                   </div>
                   <b className="ch-barber-name">{barber.name}</b>
-                  <span className="ch-barber-status">{statusText}</span>
                 </div>
               )
             })}
@@ -434,39 +488,111 @@ export default function ClientHome({ user, onNavigateTab }) {
         </section>
       )}
 
-      {/* ── 5. Loyalty Card (Same Functionality) ── */}
-      <div className="ch-loyalty-card">
-        <div className="ch-loyalty-top">
-          <div>
-            <div className="ch-loyalty-title">{t('loyaltyTitle')}</div>
-            <div className="ch-loyalty-sub">{t('loyaltySub')}</div>
+      {/* All Barbers Modal */}
+      {showAllBarbers && (
+        <div className="ch-barbers-modal-overlay" onClick={() => setShowAllBarbers(false)}>
+          <div className="ch-barbers-modal" onClick={e => e.stopPropagation()}>
+            <div className="ch-barbers-modal-hdr">
+              <span>{lang === 'ar' ? 'جميع الحلاقين' : 'All Barbers'}</span>
+              <button onClick={() => setShowAllBarbers(false)}>✕</button>
+            </div>
+            {barbers.map(barber => {
+              const isOff = !barber.is_active
+              const isBusy = barber.is_active && !!barber.on_seat_client_id
+              const statusText = isOff ? 'Off today' : isBusy ? 'Busy' : 'Free now'
+              const statusColor = isOff ? '#555' : isBusy ? 'var(--gold)' : '#2ecc71'
+              return (
+                <div
+                  key={barber.id}
+                  className="ch-barbers-modal-row"
+                  onClick={() => { setShowAllBarbers(false); setSelectedBarber(barber) }}
+                >
+                  <div className="ch-barbers-modal-av">
+                    {barber.avatar_url
+                      ? <img src={barber.avatar_url} alt={barber.name} />
+                      : <span>{barber.name?.[0] || 'B'}</span>}
+                  </div>
+                  <div className="ch-barbers-modal-info">
+                    <span className="ch-barbers-modal-name">{barber.name}</span>
+                    <span style={{ fontSize: '0.75rem', color: statusColor }}>{statusText}</span>
+                  </div>
+                  <ChevronLeftIcon />
+                </div>
+              )
+            })}
           </div>
-          <div className="ch-loyalty-code-block">
+        </div>
+      )}
+
+      {/* ── 5. Loyalty Card (Redesigned) ── */}
+      <div className="ch-loyalty-card">
+        {/* Header row: counter left, title right */}
+        <div className="ch-loyalty-hdr">
+          <span className="ch-loyalty-counter">{loyaltyCuts} / {loyaltyTarget}</span>
+          <span className="ch-loyalty-title">{t('loyaltyTitle')}</span>
+        </div>
+
+        {/* 10 dots row */}
+        <div className="ch-loyalty-dots">
+          {Array.from({ length: loyaltyTarget }, (_, i) => {
+            const done = i < loyaltyCuts
+            const isGift = i === loyaltyTarget - 1
+            return (
+              <div key={i} className={`ch-loyalty-dot ${done ? 'done' : ''} ${isGift && !done ? 'gift' : ''}`}>
+                {done ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                ) : isGift ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/>
+                    <line x1="12" y1="22" x2="12" y2="7"/>
+                    <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+                    <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+                  </svg>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Subtitle */}
+        <div className="ch-loyalty-sub">
+          {lang === 'ar'
+            ? `${loyaltyTarget - loyaltyCuts} قصات أخرى حتى خصمك`
+            : `${loyaltyTarget - loyaltyCuts} more cuts until your discount`}
+        </div>
+
+        {/* Divider */}
+        <div className="ch-loyalty-divider" />
+
+        {/* Code row + Copy button */}
+        <div className="ch-loyalty-code-row">
+          <div>
             <div className="ch-loyalty-code-label">{t('loyaltyCode')}</div>
             <div className="ch-loyalty-code">{user?.client_code || '------'}</div>
           </div>
-        </div>
-        <div className="ch-loyalty-progress">
-          <div className="ch-loyalty-bar">
-            <div className="ch-loyalty-fill" style={{ width: `${loyaltyProgress}%` }} />
-            {Array.from({ length: loyaltyTarget }, (_, i) => (
-              <div
-                key={i}
-                className={`ch-loyalty-tick ${i < loyaltyCuts ? 'done' : ''}`}
-                style={{ left: `${(i / loyaltyTarget) * 100}%` }}
-              >
-                {i < loyaltyCuts ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}>
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                ) : ''}
-              </div>
-            ))}
-          </div>
-          <div className="ch-loyalty-counts">
-            <span>{t('loyaltyCuts', { done: loyaltyCuts, total: loyaltyTarget })}</span>
-            <span>{t('loyaltyLeft', { n: loyaltyTarget - loyaltyCuts })}</span>
-          </div>
+          <button
+            className={`ch-loyalty-copy-btn${codeCopied ? ' copied' : ''}`}
+            onClick={() => {
+              const code = user?.client_code || ''
+              if (navigator.clipboard) navigator.clipboard.writeText(code)
+              setCodeCopied(true)
+              setTimeout(() => setCodeCopied(false), 2000)
+            }}
+          >
+            {codeCopied ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }}>
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }}>
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+            )}
+            {codeCopied ? (lang === 'ar' ? 'تم النسخ' : 'Copied!') : (lang === 'ar' ? 'نسخ' : 'Copy')}
+          </button>
         </div>
       </div>
 
@@ -533,7 +659,48 @@ export default function ClientHome({ user, onNavigateTab }) {
           onBooked={() => {
             setShowBooking(false)
             fetchRecentSessions()
+            fetchNextAppointment()
             setToast({ msg: t('bookingSuccess'), type: 'success' })
+          }}
+        />
+      )}
+
+      {/* Cancel Confirm Modal */}
+      {showCancelConfirm && nextAppt && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }} onClick={() => setShowCancelConfirm(false)}>
+          <div style={{ background: '#111', border: '1px solid #2a2a2a', borderRadius: 20, padding: '1.75rem', width: '100%', maxWidth: 360, textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+            <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(231,76,60,0.12)', border: '1px solid rgba(231,76,60,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem', color: '#e74c3c' }}>
+              <TrashIcon />
+            </div>
+            <div style={{ fontWeight: 800, fontSize: '1.1rem', marginBottom: '0.65rem' }}>
+              {lang === 'ar' ? 'إلغاء الموعد؟' : 'Cancel this appointment?'}
+            </div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.65, marginBottom: '1.5rem' }}>
+              {lang === 'ar'
+                ? `موعدك لـ ${nextAppt.services?.name} مع ${nextAppt.barber?.name}، ${formatApptTime(nextAppt.scheduled_at)}، سيتم إلغاؤه. لا يمكن التراجع عن ذلك.`
+                : `Your appointment for ${nextAppt.services?.name} with ${nextAppt.barber?.name}, ${formatApptTime(nextAppt.scheduled_at)}, will be cancelled. This can't be undone.`}
+            </div>
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <button onClick={() => setShowCancelConfirm(false)} style={{ flex: 1, padding: '0.85rem', borderRadius: 14, background: '#1a1a1a', border: '1px solid #2a2a2a', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {lang === 'ar' ? 'احتفظ به' : 'Keep it'}
+              </button>
+              <button onClick={handleCancelAppt} disabled={cancellingAppt} style={{ flex: 1, padding: '0.85rem', borderRadius: 14, background: '#e74c3c', border: 'none', color: '#fff', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'inherit' }}>
+                {cancellingAppt ? <span className="btn-spinner" style={{ width: 16, height: 16, borderTopColor: '#fff' }} /> : (lang === 'ar' ? 'نعم، إلغاء' : 'Yes, cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reschedule Sheet */}
+      {showReschedule && nextAppt && (
+        <HomeRescheduleSheet
+          appt={nextAppt}
+          onClose={() => setShowReschedule(false)}
+          onRescheduled={(newTime) => {
+            setShowReschedule(false)
+            setNextAppt(prev => ({ ...prev, scheduled_at: newTime }))
+            setToast({ msg: lang === 'ar' ? 'تم تحديث الموعد' : 'Appointment updated', type: 'success' })
           }}
         />
       )}
@@ -545,6 +712,7 @@ export default function ClientHome({ user, onNavigateTab }) {
           barber={selectedBarber}
           onClose={() => setSelectedBarber(null)}
           currentUserId={user?.id}
+          user={user}
           onNavigateTab={onNavigateTab}
         />
       )}
@@ -556,6 +724,106 @@ function formatDate(iso) {
   if (!iso) return ''
   const d = new Date(iso)
   return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`
+}
+
+function formatApptTime(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const today = new Date()
+  const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1)
+  const dayLabel = d.toDateString() === today.toDateString()
+    ? 'Today'
+    : d.toDateString() === tomorrow.toDateString()
+    ? 'Tomorrow'
+    : `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`
+  const h = d.getHours(), m = String(d.getMinutes()).padStart(2,'0')
+  const ampm = h >= 12 ? 'PM' : 'AM'
+  const h12 = h % 12 || 12
+  return `${dayLabel}, ${h12}:${m} ${ampm}`
+}
+
+function TrashIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width:22,height:22}}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+}
+
+function HomeRescheduleSheet({ appt, onClose, onRescheduled }) {
+  const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d })
+  const [selDay, setSelDay]   = useState(new Date(appt.scheduled_at))
+  const [selHour, setSelHour] = useState(new Date(appt.scheduled_at).getHours())
+  const [selMin, setSelMin]   = useState(new Date(appt.scheduled_at).getMinutes())
+  const [saving, setSaving]   = useState(false)
+
+  const TIME_SLOTS = []
+  for (let h = 8; h <= 22; h++) for (const m of [0, 30]) { if (h === 22 && m === 30) break; TIME_SLOTS.push({ h, m }) }
+
+  function timeLabel(h, m) {
+    const ampm = h >= 12 ? 'PM' : 'AM'
+    const h12 = h % 12 || 12
+    return `${h12}:${String(m).padStart(2,'0')} ${ampm}`
+  }
+
+  async function handleSave() {
+    setSaving(true)
+    const newDate = new Date(selDay)
+    newDate.setHours(selHour, selMin, 0, 0)
+    await supabase.from('appointments').update({ scheduled_at: newDate.toISOString() }).eq('id', appt.id)
+    setSaving(false)
+    onRescheduled(newDate.toISOString())
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1300, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }} onClick={onClose}>
+      <div style={{ background: '#0f0f0f', borderRadius: '24px 24px 0 0', padding: '1.25rem 1.25rem 2rem', maxHeight: '88vh', overflowY: 'auto', direction: 'ltr' }} onClick={e => e.stopPropagation()}>
+        <div style={{ width: 36, height: 4, background: '#2a2a2a', borderRadius: 2, margin: '0 auto 1.25rem' }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+          <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: '50%', background: '#1a1a1a', border: '1px solid #2a2a2a', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+          <span style={{ fontWeight: 800, fontSize: '1.05rem' }}>Reschedule</span>
+          <div style={{ width: 32 }} />
+        </div>
+
+        <div style={{ background: '#161616', border: '1px solid #2a2a2a', borderRadius: 14, padding: '0.85rem 1rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{appt.services?.name} with {appt.barber?.name}</span>
+        </div>
+
+        <div style={{ marginBottom: '1rem' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Pick a new day</div>
+          <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: 4 }}>
+            {days.map((d, i) => {
+              const isSel = d.toDateString() === new Date(selDay).toDateString()
+              return (
+                <button key={i} onClick={() => setSelDay(d)} style={{ flex: '0 0 52px', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0.6rem 0.3rem', borderRadius: 12, border: `1px solid ${isSel ? 'var(--gold)' : '#2a2a2a'}`, background: isSel ? 'var(--gold)' : '#161616', color: isSel ? '#000' : '#fff', cursor: 'pointer', gap: 2, fontFamily: 'inherit' }}>
+                  <span style={{ fontSize: '0.65rem', fontWeight: 600, opacity: 0.75 }}>{DAYS_SHORT[d.getDay()]}</span>
+                  <span style={{ fontSize: '1.1rem', fontWeight: 800 }}>{d.getDate()}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div style={{ marginBottom: '1.25rem' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Pick a new time</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
+            {TIME_SLOTS.map(({ h, m }) => {
+              const isSel = h === selHour && m === selMin
+              return (
+                <button key={`${h}:${m}`} onClick={() => { setSelHour(h); setSelMin(m) }} style={{ padding: '0.6rem 0', borderRadius: 10, border: `1px solid ${isSel ? 'var(--gold)' : '#2a2a2a'}`, background: isSel ? 'var(--gold)' : '#161616', color: isSel ? '#000' : '#fff', fontWeight: isSel ? 700 : 400, fontSize: '0.82rem', cursor: 'pointer', direction: 'ltr', fontFamily: 'inherit' }}>
+                  {timeLabel(h, m)}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <button onClick={onClose} style={{ flex: 1, padding: '0.85rem', borderRadius: 14, background: '#1a1a1a', border: '1px solid #2a2a2a', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Keep current</button>
+          <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: '0.85rem', borderRadius: 14, background: 'linear-gradient(135deg, var(--gold), var(--gold-light))', border: 'none', color: '#000', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'inherit' }}>
+            {saving ? <span className="btn-spinner" style={{ width: 16, height: 16, borderTopColor: '#000' }} /> : 'Confirm new time'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function CalendarIcon() {
@@ -610,8 +878,16 @@ function ChevronRightIcon() {
   )
 }
 
-function TagIcon() {
+function RebookIcon() {
   return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 20, height: 20, flexShrink: 0, color: 'var(--gold)' }}>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <polyline points="3 3 3 8 8 8"/>
+    </svg>
+  )
+}
+
+function TagIcon() {  return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11 }}>
       <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
       <line x1="7" y1="7" x2="7.01" y2="7" />

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { serviceUpdate } from '../lib/serviceDb'
 import { useLang } from '../context/LanguageContext'
+import BookingSheet from './BookingSheet'
 
 // Helper to parse likes and clean display caption
 export function parsePostLikes(rawCaption) {
@@ -26,18 +27,19 @@ export function formatPostWithLikes(displayCaption, uids) {
   return `${clean}<!--LIKES:${JSON.stringify(uids)}-->`
 }
 
-export default function BarberProfileViewModal({ barber, onClose, currentUserId, onNavigateTab }) {
+export default function BarberProfileViewModal({ barber, onClose, currentUserId, onNavigateTab, user }) {
   const { t, lang } = useLang()
   const [profile, setProfile] = useState(barber || {})
   const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
   const [likedPosts, setLikedPosts] = useState({})
   const [animatingHeart, setAnimatingHeart] = useState(null)
-  const [previewMedia, setPreviewMedia] = useState(null) // { id, url, type, caption, likes_count, post }
+  const [previewMedia, setPreviewMedia] = useState(null)
   const [zoomScale, setZoomScale] = useState(1)
   const imgRef = React.useRef(null)
   const pinchRef = React.useRef({ dist: 0, scale: 1 })
   const [showAvatarZoom, setShowAvatarZoom] = useState(false)
+  const [showBooking, setShowBooking] = useState(false)
 
   useEffect(() => {
     if (barber?.id) {
@@ -426,7 +428,7 @@ export default function BarberProfileViewModal({ barber, onClose, currentUserId,
         {/* Action buttons */}
         <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.5rem' }}>
           <button
-            onClick={() => { onClose(); }}
+            onClick={() => setShowBooking(true)}
             style={{
               flex: 1,
               padding: '0.75rem',
@@ -435,8 +437,9 @@ export default function BarberProfileViewModal({ barber, onClose, currentUserId,
               border: 'none',
               color: '#000',
               fontWeight: 700,
-              fontSize: '0.9rem',
+              fontSize: '0.82rem',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
             }}
           >
             {lang === 'ar' ? 'احجز موعد' : 'Book an appointment'}
@@ -451,15 +454,16 @@ export default function BarberProfileViewModal({ barber, onClose, currentUserId,
               border: '1px solid #2a2a2a',
               color: '#fff',
               fontWeight: 700,
-              fontSize: '0.9rem',
+              fontSize: '0.82rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
           >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block', flexShrink: 0 }} />
             {lang === 'ar' ? 'انضم للطابور' : 'Join live queue'}
           </button>
         </div>
@@ -547,9 +551,18 @@ export default function BarberProfileViewModal({ barber, onClose, currentUserId,
         </div>
       )}
 
+      {/* Booking Sheet — preselects this barber */}
+      {showBooking && (
+        <BookingSheet
+          user={user}
+          initialBarber={profile}
+          onClose={() => setShowBooking(false)}
+          onBooked={() => setShowBooking(false)}
+        />
+      )}
+
       {/* Full Screen Media Preview */}
-      {previewMedia && (
-        <div onClick={() => { setZoomScale(1); setPreviewMedia(null) }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(15px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 1300, padding: '1rem' }}>
+      {previewMedia && (        <div onClick={() => { setZoomScale(1); setPreviewMedia(null) }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(15px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 1300, padding: '1rem' }}>
           <div style={{ position: 'absolute', top: 16, left: 16, zIndex: 15 }}>
             <button onClick={() => { setZoomScale(1); setPreviewMedia(null) }} style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: 'none', borderRadius: '50%', width: 40, height: 40, fontSize: '1.2rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>✕</button>
           </div>

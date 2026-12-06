@@ -76,6 +76,7 @@ body {
 
   /* Replace heavy backdrop-filter blurs on budget devices with smooth solid translucency */
   .client-nav,
+  .client-topbar,
   .admin-topbar,
   .admin-nav,
   .auth-card,

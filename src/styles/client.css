@@ -186,15 +186,19 @@
   padding: 1.2rem 1rem 0;
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 1.5rem;
 }
 
-/* ── Top Header with Brand / Greeting + Status Pill ── */
+/* ── Top Header: Greeting + Shop Status ── */
 .ch-head {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin: 0 2px 4px;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.25rem;
+  direction: ltr;
+  text-align: left;
 }
 .ch-greeting {
   display: flex;
@@ -202,49 +206,35 @@
   gap: 4px;
 }
 .ch-greeting-hi {
-  font-size: 1.65rem;
-  line-height: 1.15;
-  font-weight: 800;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ch-greeting-hi span {
-  color: var(--gold);
+  color: var(--text);
 }
 .ch-greeting-sub {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+  display: none;
 }
-
 .ch-head-status {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
 }
 .ch-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: var(--bg-card);
-  color: var(--text);
-  white-space: nowrap;
+  display: none;
 }
-.ch-status-pill.open {
-  border-color: rgba(46, 204, 113, 0.3);
-  background: rgba(46, 204, 113, 0.06);
-}
-.ch-status-pill.closed {
-  border-color: rgba(231, 76, 60, 0.3);
-  background: rgba(231, 76, 60, 0.05);
-}
+.ch-status-pill.open  { display: none; }
+.ch-status-pill.closed { display: none; }
 .ch-status-dot-pulse {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -257,8 +247,9 @@
   box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.15);
 }
 .ch-head-hours {
-  font-size: 0.75rem;
+  font-size: 0.88rem;
   color: var(--text-muted);
+  font-weight: 400;
   direction: ltr;
 }
 
@@ -324,6 +315,7 @@
   font-size: 0.96rem;
   font-weight: 700;
   color: var(--text);
+  font-family: 'Playfair Display', Georgia, serif;
 }
 .ch-sec-hdr small {
   color: var(--gold);
@@ -456,7 +448,7 @@
 /* ── Available Barbers Grid / Strip (View Only with Touch & Arrow Navigation) ── */
 .ch-barbers-grid {
   display: flex;
-  gap: 10px;
+  gap: 18px;
   overflow-x: auto;
   margin: 0 -1rem;
   padding: 4px 1rem 8px;
@@ -469,12 +461,10 @@
   display: none;
 }
 .ch-barber-chip {
-  flex: 0 0 calc((100% - 30px) / 4);
-  min-width: 82px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 12px 4px 10px;
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  padding: 0;
   text-align: center;
   color: var(--text);
   display: flex;
@@ -482,20 +472,22 @@
   align-items: center;
   user-select: none;
   box-sizing: border-box;
+  cursor: pointer;
+  min-width: 64px;
 }
 .ch-barber-av {
   position: relative;
-  width: 50px;
-  height: 50px;
-  margin: 0 auto 8px;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 6px;
   border-radius: 50%;
   background: #1c1810;
   display: grid;
   place-items: center;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.3rem;
   color: var(--gold);
-  border: 2px solid #2ecc71;
+  border: 2.5px solid #2ecc71;
   overflow: visible;
 }
 .ch-barber-av img {
@@ -506,13 +498,13 @@
 }
 .ch-barber-av-dot {
   position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 12px;
-  height: 12px;
+  right: 1px;
+  bottom: 1px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: #2ecc71;
-  border: 2px solid var(--bg-card);
+  border: 2px solid var(--bg);
 }
 .ch-barber-chip.busy .ch-barber-av {
   border-color: var(--gold);
@@ -533,17 +525,16 @@
   color: var(--text-muted);
 }
 .ch-barber-name {
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
+  max-width: 72px;
+  color: var(--text);
 }
 .ch-barber-status {
-  font-size: 0.7rem;
-  color: #2ecc71;
-  margin-top: 2px;
+  display: none;
 }
 
 /* ── Enhanced Recent Session Card (Design from Spec) ── */
@@ -552,11 +543,14 @@
   justify-content: space-between;
   align-items: baseline;
   margin-top: 0.4rem;
+  direction: ltr;
+  text-align: left;
 }
 .ch-recent-header h3 {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
+  font-family: 'Playfair Display', Georgia, serif;
 }
 .ch-recent-toggle-btn {
   background: none;
@@ -587,6 +581,7 @@
   font-weight: 700;
   font-size: 0.94rem;
   color: var(--text);
+  font-family: 'Playfair Display', Georgia, serif;
 }
 .ch-sess-meta {
   margin: 0;
@@ -650,95 +645,132 @@
   font-weight: 800;
 }
 
-/* Loyalty card */
+/* Loyalty card — redesigned */
 .ch-loyalty-card {
-  background: linear-gradient(135deg, #1a1500, #0d0d0d);
-  border: 1px solid rgba(201, 168, 76, 0.3);
+  background: linear-gradient(120deg, #0d0a00 0%, #1a1200 40%, #0d0d0d 100%);
+  border: 1px solid rgba(201, 168, 76, 0.35);
   border-radius: 18px;
-  padding: 1.1rem;
+  padding: 1.1rem 1.1rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.75rem;
+  direction: ltr;
+  text-align: left;
 }
-.ch-loyalty-top {
+
+/* Header: title left, counter right */
+.ch-loyalty-hdr {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
 }
 .ch-loyalty-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+  font-family: 'Playfair Display', Georgia, serif;
+}
+.ch-loyalty-counter {
   font-size: 0.95rem;
   font-weight: 800;
+  color: var(--text);
+}
+
+/* 10 dots row — responsive, never overflow */
+.ch-loyalty-dots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  width: 100%;
+}
+.ch-loyalty-dot {
+  flex: 1 1 0;
+  max-width: 36px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #333;
+  background: var(--bg-card2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  transition: background 0.2s, border-color 0.2s;
+  margin: 0 1px;
+}
+.ch-loyalty-dot svg {
+  width: 70%;
+  height: 70%;
+}
+.ch-loyalty-dot.gift svg {
+  width: 65%;
+  height: 65%;
+}
+.ch-loyalty-dot.done {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #000;
+}
+.ch-loyalty-dot.gift {
+  border: 2px dashed var(--gold);
+  background: transparent;
   color: var(--gold);
 }
+
+/* Subtitle */
 .ch-loyalty-sub {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: -4px;
 }
-.ch-loyalty-code-block {
-  text-align: center;
-  flex-shrink: 0;
+
+/* Divider */
+.ch-loyalty-divider {
+  height: 1px;
+  background: rgba(201, 168, 76, 0.12);
+  margin: 0 -0.1rem;
+}
+
+/* Code row */
+.ch-loyalty-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 .ch-loyalty-code-label {
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 .ch-loyalty-code {
-  font-size: 1.3rem;
+  font-size: 1.4rem;
   font-weight: 900;
   letter-spacing: 4px;
   color: var(--gold);
   font-family: "Inter", sans-serif;
   direction: ltr;
+  display: block;
 }
-.ch-loyalty-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.ch-loyalty-bar {
-  position: relative;
-  height: 8px;
-  background: #1c1c1c;
-  border-radius: 4px;
-  overflow: visible;
-  direction: ltr;
-}
-.ch-loyalty-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--gold), var(--gold-light));
-  border-radius: 4px;
-  transition: width 0.5s ease;
-}
-.ch-loyalty-tick {
-  position: absolute;
-  top: 50%;
-  transform: translate(50%, -50%);
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #1c1c1c;
-  border: 2px solid #262626;
+.ch-loyalty-copy-btn {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 0.55rem;
-  color: #000;
-  font-weight: 800;
-  transition: all 0.3s;
+  gap: 6px;
+  background: var(--bg-card2);
+  border: 1px solid rgba(201, 168, 76, 0.3);
+  border-radius: 20px;
+  color: var(--gold);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background 0.15s;
+  flex-shrink: 0;
 }
-.ch-loyalty-tick.done {
-  background: var(--gold);
-  border-color: var(--gold);
-}
-.ch-loyalty-counts {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-}
+.ch-loyalty-copy-btn:active { background: var(--gold-dim); }
 
 /* Recent sessions */
 .ch-recent {
@@ -971,6 +1003,7 @@
   gap: 0.5rem;
   overflow-y: auto;
   max-height: 300px;
+  direction: ltr;
 }
 .booking-day-btn {
   display: flex;
@@ -2285,10 +2318,8 @@
     font-size: 1.1rem;
     letter-spacing: 2px;
   }
-  .ch-loyalty-tick {
-    width: 13px;
-    height: 13px;
-    font-size: 0.45rem;
+  .ch-loyalty-dot {
+    max-width: 28px;
   }
   .ch-waitlist-btn {
     font-size: 0.88rem;
@@ -2355,8 +2386,11 @@
 /* ===== RESPONSIVE — very narrow (< 320px) ===== */
 @media (max-width: 320px) {
   .ch-loyalty-code {
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     letter-spacing: 1px;
+  }
+  .ch-loyalty-dot {
+    max-width: 24px;
   }
   .nav-item span {
     display: none;
@@ -2380,4 +2414,361 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
+}
+
+/* ===== HOME REDESIGN — Quick Actions + Big Book Button ===== */
+
+/* Big gold book button */
+.ch-book-big-btn {
+  width: 100%;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  color: #000;
+  font-weight: 800;
+  font-size: 1rem;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+  font-family: inherit;
+  transition: filter 0.15s;
+  box-shadow: 0 4px 16px rgba(201, 168, 76, 0.2);
+  letter-spacing: 0.01em;
+}
+.ch-book-big-btn:active { filter: brightness(0.9); }
+
+/* Quick action rows card */
+.ch-quick-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  direction: ltr;
+}
+.ch-quick-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.95rem 1rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  font-family: inherit;
+  transition: background 0.15s;
+  text-align: left;
+}
+.ch-quick-row:active { background: rgba(255,255,255,0.03); }
+.ch-quick-row > svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.ch-quick-row-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ch-quick-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ch-quick-row-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+  font-family: 'Playfair Display', Georgia, serif;
+}
+.ch-quick-row-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.ch-quick-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 0 1rem;
+}
+
+/* See all button in barbers header */
+.ch-see-all-btn {
+  background: none;
+  border: none;
+  color: var(--gold);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 2px 0;
+  touch-action: manipulation;
+}
+
+/* All Barbers modal */
+.ch-barbers-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 400;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ch-barbers-modal {
+  background: #111;
+  border: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
+  width: 100%;
+  max-width: 480px;
+  padding: 1.25rem 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  direction: ltr;
+}
+.ch-barbers-modal-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.ch-barbers-modal-hdr button {
+  background: #222;
+  border: none;
+  color: #fff;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ch-barbers-modal-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 0.5rem;
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.15s;
+}
+.ch-barbers-modal-row:active { background: rgba(255,255,255,0.04); }
+.ch-barbers-modal-av {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #1c1810;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--gold);
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 2px solid #2ecc71;
+}
+.ch-barbers-modal-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.ch-barbers-modal-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ch-barbers-modal-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ===== NEXT APPOINTMENT CARD (Home) ===== */
+.ch-next-appt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 0.25rem;
+}
+.ch-next-appt-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.ch-next-appt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1px;
+}
+.ch-next-appt-datetime {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  line-height: 1.2;
+}
+.ch-next-appt-countdown {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+.ch-next-appt-barber {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.ch-next-appt-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 4px;
+}
+.ch-next-appt-reschedule {
+  background: none;
+  border: none;
+  color: var(--gold);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  touch-action: manipulation;
+}
+.ch-next-appt-cancel {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  touch-action: manipulation;
+}
+.ch-next-appt-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.ch-next-appt-empty-icon { opacity: 0.4; display: flex; }
+
+/* Copy button copied state */
+.ch-loyalty-copy-btn.copied {
+  background: rgba(46, 204, 113, 0.12);
+  border-color: rgba(46, 204, 113, 0.4);
+  color: #2ecc71;
+}
+.ch-loyalty-copy-btn svg {
+  transition: transform 0.2s;
+}
+.ch-loyalty-copy-btn.copied svg {
+  transform: scale(1.2);
+}
+
+/* ===== BOOKING SHEET STEPPER ===== */
+.bs-stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  position: relative;
+  margin-bottom: 0.5rem;
+  padding: 0 4px;
+}
+.bs-stepper-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  position: relative;
+  gap: 5px;
+}
+/* Connecting line between dots */
+.bs-stepper-line {
+  position: absolute;
+  top: 12px;
+  left: calc(50% + 13px);
+  right: calc(-50% + 13px);
+  width: calc(100% - 26px);
+  height: 2px;
+  background: #2a2a2a;
+  z-index: 0;
+  transform: none;
+}
+.bs-stepper-line.done {
+  background: var(--gold);
+}
+.bs-stepper-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #2a2a2a;
+  background: var(--bg-card2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.bs-stepper-dot.done {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #000;
+}
+.bs-stepper-dot.active {
+  border: 2px solid var(--gold);
+  background: var(--bg-card2);
+}
+.bs-stepper-inner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.bs-stepper-label {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  text-align: center;
+}
+.bs-stepper-label.active {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* Step meta (Step X of 5 + big title) */
+.bs-step-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 1rem;
+}
+.bs-step-num {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.bs-step-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text);
+  font-family: 'Playfair Display', Georgia, serif;
+  line-height: 1.1;
 }

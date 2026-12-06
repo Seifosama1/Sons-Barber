@@ -251,55 +251,62 @@ export default function ClientProfile({ user, onOpenSettings }) {
         </div>
       )}
 
-      {/* ── Client Code Card (compact, above loyalty) ── */}
-      <div className="cp-code-card" style={{ margin: '0 1rem' }}>
-        <div className="cp-code-label">{t('clientCode')}</div>
-        <div className="cp-code-row">
-          <span className="cp-code">{user?.client_code || '------'}</span>
-          <button className="cp-copy-btn" onClick={copyCode}>
-            {copied ? <CheckIcon /> : <CopyIcon />}
-          </button>
-        </div>
-        <div className="cp-code-hint">{t('codeHint')}</div>
-      </div>
-
-      {/* ── Loyalty Card (copied from home) ── */}
+      {/* ── Loyalty Card (new design) ── */}
       <div className="ch-loyalty-card" style={{ margin: '0 1rem' }}>
-        <div className="ch-loyalty-top">
-          <div>
-            <div className="ch-loyalty-title">{t('loyaltyTitle')}</div>
-            <div className="ch-loyalty-sub">{t('loyaltySub')}</div>
-          </div>
-          <div style={{ textAlign: 'left', flexShrink: 0 }}>
-            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginBottom: 2 }}>
-              {lang === 'ar' ? 'إجمالي القصات' : 'total cuts'}
-            </div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--gold)', lineHeight: 1 }}>
-              {user?.total_cuts || 0}
-            </div>
-          </div>
+        <div className="ch-loyalty-hdr">
+          <span className="ch-loyalty-title">{t('loyaltyTitle')}</span>
+          <span className="ch-loyalty-counter">{loyaltyCuts} / {loyaltyTarget}</span>
         </div>
-        <div className="ch-loyalty-progress">
-          <div className="ch-loyalty-bar">
-            <div className="ch-loyalty-fill" style={{ width: `${loyaltyProgress}%` }} />
-            {Array.from({ length: loyaltyTarget }, (_, i) => (
-              <div
-                key={i}
-                className={`ch-loyalty-tick ${i < loyaltyCuts ? 'done' : ''}`}
-                style={{ left: `${(i / loyaltyTarget) * 100}%` }}
-              >
-                {i < loyaltyCuts ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}>
-                    <polyline points="20 6 9 17 4 12" />
+
+        <div className="ch-loyalty-dots">
+          {Array.from({ length: loyaltyTarget }, (_, i) => {
+            const done = i < loyaltyCuts
+            const isGift = i === loyaltyTarget - 1
+            return (
+              <div key={i} className={`ch-loyalty-dot ${done ? 'done' : ''} ${isGift && !done ? 'gift' : ''}`}>
+                {done ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
                   </svg>
-                ) : ''}
+                ) : isGift ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/>
+                    <line x1="12" y1="22" x2="12" y2="7"/>
+                    <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+                    <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+                  </svg>
+                ) : null}
               </div>
-            ))}
+            )
+          })}
+        </div>
+
+        <div className="ch-loyalty-sub">
+          {lang === 'ar'
+            ? `${loyaltyTarget - loyaltyCuts} قصات أخرى حتى خصمك`
+            : `${loyaltyTarget - loyaltyCuts} more cuts until your discount`}
+        </div>
+
+        <div className="ch-loyalty-divider" />
+
+        <div className="ch-loyalty-code-row">
+          <div>
+            <div className="ch-loyalty-code-label">{t('loyaltyCode')}</div>
+            <div className="ch-loyalty-code">{user?.client_code || '------'}</div>
           </div>
-          <div className="ch-loyalty-counts">
-            <span>{t('loyaltyCuts', { done: loyaltyCuts, total: loyaltyTarget })}</span>
-            <span>{t('loyaltyLeft', { n: loyaltyTarget - loyaltyCuts })}</span>
-          </div>
+          <button className={`ch-loyalty-copy-btn${copied ? ' copied' : ''}`} onClick={copyCode}>
+            {copied ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }}>
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }}>
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+            )}
+            {copied ? (lang === 'ar' ? 'تم النسخ' : 'Copied!') : (lang === 'ar' ? 'نسخ' : 'Copy')}
+          </button>
         </div>
       </div>
 

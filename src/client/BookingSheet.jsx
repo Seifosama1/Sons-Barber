@@ -4,31 +4,34 @@ import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
 import { notifyAdminBooking } from '../lib/usePushNotifications'
+import { toWebP } from '../lib/storageUpload'
 
 function getNext14Days() {
   return Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(); d.setDate(d.getDate() + (i === 0 ? 1 : i)); return d
+    const d = new Date(); d.setDate(d.getDate() + i + 1); return d
   })
 }
 
-export default function BookingSheet({ user, onClose, onBooked }) {
+export default function BookingSheet({ user, onClose, onBooked, initialBarber }) {
   const { askConfirm } = useConfirm()
   const { t, lang } = useLang()
-  const [step, setStep]           = useState(1) // 1=barber 2=date 3=time 4=service 5=deposit
-  const [slideDir, setSlideDir]   = useState('forward') // 'forward' | 'backward'
+  const [step, setStep]           = useState(initialBarber ? 2 : 1)
+  const [slideDir, setSlideDir]   = useState('forward')
   const [barbers, setBarbers]     = useState([])
   const [services, setServices]   = useState([])
-  const [selBarber, setSelBarber] = useState(null)
+  const [selBarber, setSelBarber] = useState(initialBarber || null)
   const [selDate, setSelDate]     = useState(null)
   const [selHour, setSelHour]     = useState(null)
   const [selService, setSelService] = useState(null)
   const [takenHours, setTakenHours] = useState([])
   const [shopHours, setShopHours] = useState({ open: 9, close: 22 })
-  const [receipt, setReceipt]     = useState(null) // File
+  const [receipt, setReceipt]     = useState(null)
   const [receiptPreview, setReceiptPreview] = useState(null)
   const [notes, setNotes]         = useState('')
   const [saving, setSaving]       = useState(false)
   const [error, setError]         = useState('')
+  const [pendingAppt, setPendingAppt] = useState(null) // existing pending booking
+  const [checkingPending, setCheckingPending] = useState(true)
   const days = getNext14Days()
 
   const daysArr = t('days') || ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
@@ -43,9 +46,9 @@ export default function BookingSheet({ user, onClose, onBooked }) {
     fetchBarbers()
     fetchServices()
     fetchShopHours()
+    checkPendingBooking()
   }, [])
 
-  // Live discount/price updates — if admin changes a service while booking sheet is open
   useRealtime('services', {}, () => fetchServices())
 
   useEffect(() => {
@@ -78,6 +81,20 @@ export default function BookingSheet({ user, onClose, onBooked }) {
     })
   }
 
+  async function checkPendingBooking() {
+    setCheckingPending(true)
+    const { data } = await supabase
+      .from('appointments')
+      .select('id, scheduled_at, barber:barber_id(name), services(name)')
+      .eq('client_id', user.id)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    setPendingAppt(data || null)
+    setCheckingPending(false)
+  }
+
   async function fetchTakenHours() {
     const start = new Date(selDate); start.setHours(0,0,0,0)
     const end   = new Date(selDate); end.setHours(23,59,59,999)
@@ -91,11 +108,12 @@ export default function BookingSheet({ user, onClose, onBooked }) {
     setTakenHours((data || []).map(a => new Date(a.scheduled_at).getHours()))
   }
 
-  function handleReceiptChange(e) {
+  async function handleReceiptChange(e) {
     const file = e.target.files[0]
     if (!file) return
-    setReceipt(file)
-    setReceiptPreview(URL.createObjectURL(file))
+    const webpBlob = await toWebP(file)
+    setReceipt(webpBlob)
+    setReceiptPreview(URL.createObjectURL(webpBlob))
   }
 
   function formatHour(h) {
@@ -132,15 +150,14 @@ export default function BookingSheet({ user, onClose, onBooked }) {
 
     setSaving(true); setError('')
 
-    // Upload receipt to storage
     const ext = receipt.name.split('.').pop()
-    const path = `${user.id}/${Date.now()}.${ext}`
+    const webpBlob = await toWebP(receipt)
+    const path = `${user.id}/${Date.now()}.webp`
     const { error: uploadErr } = await supabase.storage
       .from('instapay-receipts')
-      .upload(path, receipt, { upsert: true })
+      .upload(path, webpBlob, { upsert: true, contentType: 'image/webp' })
     if (uploadErr) { setError(t('errUploadFailed') + ': ' + uploadErr.message); setSaving(false); return }
 
-    // Build scheduled_at
     const scheduled = new Date(selDate)
     scheduled.setHours(selHour, 0, 0, 0)
 
@@ -175,18 +192,101 @@ export default function BookingSheet({ user, onClose, onBooked }) {
       <div className="modal-sheet booking-sheet">
         <div className="sheet-handle" />
 
-        {/* Step indicator */}
-        <div className="booking-steps">
-          {[1,2,3,4,5].map(s => (
-            <div key={s} className={`booking-step-dot ${step >= s ? 'done' : ''} ${step === s ? 'active' : ''}`} />
-          ))}
+        {/* Pending booking gate */}
+        {checkingPending ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}>
+            <span className="btn-spinner" style={{ width: 24, height: 24 }} />
+          </div>
+        ) : pendingAppt ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '0.5rem 0 1rem', direction: lang === 'ar' ? 'rtl' : 'ltr' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', borderRadius: 14, padding: '0.9rem 1rem' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 22, height: 22, flexShrink: 0 }}>
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--gold)', marginBottom: 3 }}>
+                  {lang === 'ar' ? 'لديك حجز قيد الانتظار' : 'You have a pending booking'}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  {pendingAppt.services?.name} {lang === 'ar' ? 'مع' : 'with'} {pendingAppt.barber?.name}
+                </div>
+              </div>
+            </div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+              {lang === 'ar'
+                ? 'لا يمكنك إرسال طلب حجز جديد حتى يتم قبول أو رفض طلبك الحالي.'
+                : 'You cannot submit a new booking request until your current pending request is accepted or rejected.'}
+            </div>
+            <button onClick={onClose} style={{ width: '100%', padding: '0.85rem', borderRadius: 14, background: 'var(--bg-card2)', border: '1px solid var(--border)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {lang === 'ar' ? 'حسناً' : 'Got it'}
+            </button>
+          </div>
+        ) : (<>
+
+        {/* Step indicator — static, zero animation cost */}
+        <div style={{ marginBottom: '0.6rem', direction: 'ltr' }}>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
+            Step {step} of 5
+          </div>
+          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text)', fontFamily: "'Playfair Display', Georgia, serif", marginBottom: '0.75rem' }}>
+            {step === 1 ? (lang === 'ar' ? 'اختر الحلاق' : 'Choose Barber') :
+             step === 2 ? (lang === 'ar' ? 'اختر التاريخ' : 'Choose Date') :
+             step === 3 ? (lang === 'ar' ? 'اختر الوقت' : 'Choose Time') :
+             step === 4 ? (lang === 'ar' ? 'اختر الخدمة' : 'Choose Service') :
+             (lang === 'ar' ? 'ادفع العربون' : 'Pay Deposit')}
+          </div>
+          {/* Stepper track */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
+            {[
+              { n: 1, label: lang === 'ar' ? 'الحلاق' : 'Barber' },
+              { n: 2, label: lang === 'ar' ? 'الخدمة' : 'Service' },
+              { n: 3, label: lang === 'ar' ? 'التاريخ' : 'Date' },
+              { n: 4, label: lang === 'ar' ? 'الوقت' : 'Time' },
+              { n: 5, label: lang === 'ar' ? 'تأكيد' : 'Confirm' },
+            ].map(({ n, label }, idx) => (
+              <div key={n} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+                  {/* Left line */}
+                  {idx > 0 && (
+                    <div style={{ flex: 1, height: 2, background: step > n - 1 ? 'var(--gold)' : '#2a2a2a' }} />
+                  )}
+                  {/* Dot */}
+                  <div style={{
+                    width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: step > n ? 'var(--gold)' : 'var(--bg-card2)',
+                    border: `2px solid ${step >= n ? 'var(--gold)' : '#2a2a2a'}`,
+                    color: step > n ? '#000' : 'transparent',
+                  }}>
+                    {step > n ? (
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    ) : step === n ? (
+                      <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--gold)' }} />
+                    ) : null}
+                  </div>
+                  {/* Right line */}
+                  {idx < 4 && (
+                    <div style={{ flex: 1, height: 2, background: step > n ? 'var(--gold)' : '#2a2a2a' }} />
+                  )}
+                </div>
+                <div style={{
+                  fontSize: '0.6rem', marginTop: 4, whiteSpace: 'nowrap',
+                  color: step === n ? 'var(--gold)' : 'var(--text-muted)',
+                  fontWeight: step === n ? 700 : 400,
+                }}>
+                  {label}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="booking-step-wrapper">
           {/* STEP 1: Select barber */}
           {step === 1 && (
             <div key="step1" className={`booking-step-content slide-${slideDir}`}>
-              <div className="booking-step-title">{t('stepBarber')}</div>
               <div className="booking-barber-list">
                 {barbers.map(b => (
                   <button
@@ -214,8 +314,7 @@ export default function BookingSheet({ user, onClose, onBooked }) {
           {/* STEP 2: Select date */}
           {step === 2 && (
             <div key="step2" className={`booking-step-content slide-${slideDir}`}>
-              <div className="booking-step-title">{t('stepDate')}</div>
-              <div className="booking-days-grid">
+              <div className="booking-days-grid" style={{ direction: 'ltr' }}>
                 {days.map((d, i) => {
                   const isSel = selDate?.toDateString() === d.toDateString()
                   return (
@@ -224,16 +323,16 @@ export default function BookingSheet({ user, onClose, onBooked }) {
                       className={`booking-day-btn ${isSel ? 'selected' : ''}`}
                       onClick={() => setSelDate(d)}
                     >
-                      <span className="booking-day-name">{daysArr[d.getDay()].slice(0,3)}</span>
+                      <span className="booking-day-name">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]}</span>
                       <span className="booking-day-num">{d.getDate()}</span>
-                      <span className="booking-day-month">{monthsArr[d.getMonth()].slice(0,3)}</span>
+                      <span className="booking-day-month">{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]}</span>
                     </button>
                   )
                 })}
               </div>
-              <div className="booking-nav">
-                <button className="booking-back-btn" onClick={() => goToStep(1)}>{t('backBtn')}</button>
-                <button className="booking-next-btn" disabled={!selDate} onClick={() => goToStep(3)}>{t('nextBtn')}</button>
+              <div className="booking-nav" style={{ direction: 'ltr' }}>
+                <button className="booking-back-btn" onClick={() => goToStep(1)}>← {lang === 'ar' ? 'السابق' : 'Back'}</button>
+                <button className="booking-next-btn" disabled={!selDate} onClick={() => goToStep(3)}>{lang === 'ar' ? 'التالي' : 'Next'} →</button>
               </div>
             </div>
           )}
@@ -241,10 +340,6 @@ export default function BookingSheet({ user, onClose, onBooked }) {
           {/* STEP 3: Select time */}
           {step === 3 && (
             <div key="step3" className={`booking-step-content slide-${slideDir}`}>
-              <div className="booking-step-title">
-                {t('stepTime')}
-                <span className="booking-step-sub"> — {selDate && `${daysArr[selDate.getDay()]} ${selDate.getDate()} ${monthsArr[selDate.getMonth()]}`}</span>
-              </div>
               {availableHours.length === 0 ? (
                 <div className="booking-no-slots">{t('noSlots')}</div>
               ) : (
@@ -260,9 +355,9 @@ export default function BookingSheet({ user, onClose, onBooked }) {
                   ))}
                 </div>
               )}
-              <div className="booking-nav">
-                <button className="booking-back-btn" onClick={() => goToStep(2)}>{t('backBtn')}</button>
-                <button className="booking-next-btn" disabled={selHour === null} onClick={() => goToStep(4)}>{t('nextBtn')}</button>
+              <div className="booking-nav" style={{ direction: 'ltr' }}>
+                <button className="booking-back-btn" onClick={() => goToStep(2)}>← {lang === 'ar' ? 'السابق' : 'Back'}</button>
+                <button className="booking-next-btn" disabled={selHour === null} onClick={() => goToStep(4)}>{lang === 'ar' ? 'التالي' : 'Next'} →</button>
               </div>
             </div>
           )}
@@ -270,7 +365,6 @@ export default function BookingSheet({ user, onClose, onBooked }) {
           {/* STEP 4: Select service */}
           {step === 4 && (
             <div key="step4" className={`booking-step-content slide-${slideDir}`}>
-              <div className="booking-step-title">{t('stepService')}</div>
               <div className="booking-services-list">
                 {services.map(svc => {
                   const finalPrice = svc.discount_pct > 0
@@ -294,9 +388,9 @@ export default function BookingSheet({ user, onClose, onBooked }) {
                   )
                 })}
               </div>
-              <div className="booking-nav">
-                <button className="booking-back-btn" onClick={() => goToStep(3)}>{t('backBtn')}</button>
-                <button className="booking-next-btn" disabled={!selService} onClick={() => goToStep(5)}>{t('nextBtn')}</button>
+              <div className="booking-nav" style={{ direction: 'ltr' }}>
+                <button className="booking-back-btn" onClick={() => goToStep(3)}>← {lang === 'ar' ? 'السابق' : 'Back'}</button>
+                <button className="booking-next-btn" disabled={!selService} onClick={() => goToStep(5)}>{lang === 'ar' ? 'التالي' : 'Next'} →</button>
               </div>
             </div>
           )}
@@ -304,9 +398,6 @@ export default function BookingSheet({ user, onClose, onBooked }) {
           {/* STEP 5: Deposit + receipt */}
           {step === 5 && (
             <div key="step5" className={`booking-step-content slide-${slideDir}`}>
-              <div className="booking-step-title">{t('stepDeposit')}</div>
-
-              {/* Summary */}
               <div className="booking-summary">
                 <div className="bsum-row"><span>{t('barber')}</span><span>{selBarber?.name}</span></div>
                 <div className="bsum-row"><span>{t('service')}</span><span>{selService?.name}</span></div>
@@ -348,7 +439,6 @@ export default function BookingSheet({ user, onClose, onBooked }) {
                 </a>
               </div>
 
-              {/* Receipt upload */}
               <label className="receipt-upload-area">
                 <input type="file" accept="image/*" style={{ display:'none' }} onChange={handleReceiptChange} />
                 {receiptPreview ? (
@@ -361,7 +451,6 @@ export default function BookingSheet({ user, onClose, onBooked }) {
                 )}
               </label>
 
-              {/* Notes */}
               <div className="sheet-field">
                 <label className="sheet-label">{t('notes')}</label>
                 <textarea
@@ -376,8 +465,8 @@ export default function BookingSheet({ user, onClose, onBooked }) {
 
               {error && <div className="sheet-error">{error}</div>}
 
-              <div className="booking-nav">
-                <button className="booking-back-btn" onClick={() => goToStep(4)}>{t('backBtn')}</button>
+              <div className="booking-nav" style={{ direction: 'ltr' }}>
+                <button className="booking-back-btn" onClick={() => goToStep(4)}>← {lang === 'ar' ? 'السابق' : 'Back'}</button>
                 <button
                   className="booking-submit-btn"
                   disabled={!receipt || saving}
@@ -389,6 +478,7 @@ export default function BookingSheet({ user, onClose, onBooked }) {
             </div>
           )}
         </div>
+        </>)}
       </div>
     </div>
   )
