@@ -2,6 +2,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
+import { initRubberBandOverscroll } from './lib/rubberBand'
+
+initRubberBandOverscroll()
 
 // Register Service Worker with instant auto-update mechanism ONLY in web browsers, never in native APK
 const isNativeApp = window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:'
