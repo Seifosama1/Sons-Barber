@@ -300,7 +300,7 @@ export default function ClientHome({ user, onNavigateTab }) {
       <header className="ch-head">
         <div className="ch-greeting">
           <div className="ch-greeting-hi">
-            {t('greeting')}, <span>{firstName}</span>
+            {t('greeting')} <span>{firstName}</span>
           </div>
         </div>
         <div className="ch-head-status">
@@ -629,7 +629,7 @@ export default function ClientHome({ user, onNavigateTab }) {
             )}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
             {visibleSessions.map(s => {
               const svc = s.services
               const hasDiscount = svc?.discount_pct > 0

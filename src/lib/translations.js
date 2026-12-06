@@ -115,7 +115,7 @@ const translations = {
     // ── Waitlist tab ──
     waitlistTitle:   'قائمة الانتظار',
     waitlistSub:     'انضم لقائمة أي حلاق وسنبلغك عندما يحين دورك',
-    joinQueue:       '+ انضم لقائمة الانتظار',
+    joinQueue:       '+ انضم للطابور',
     leaveQueue:      'مسجل — اضغط للإلغاء',
     onChairBanner:   'دورك الآن! توجه للحلاق',
     noBarbers:       'لا يوجد حلاقون متاحون الآن',
@@ -488,7 +488,7 @@ const translations = {
     // ── Waitlist tab ──
     waitlistTitle:   'Queue',
     waitlistSub:     'Join any barber\'s queue and we\'ll notify you when it\'s your turn',
-    joinQueue:       '+ Join Queue',
+    joinQueue:       'Join Queue +',
     leaveQueue:      'Registered — tap to cancel',
     onChairBanner:   'It\'s your turn! Head to the barber',
     noBarbers:       'No barbers available right now',

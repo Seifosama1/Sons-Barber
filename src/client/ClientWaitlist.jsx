@@ -29,7 +29,7 @@ export default function ClientWaitlist({ user }) {
   async function fetchAll() {
     const { data: barberData } = await supabase
       .from('profiles')
-      .select('id, name, is_active, avatar_url, on_seat_client_id')
+      .select('id, name, is_active, avatar_url, on_seat_client_id, hide_queue_count')
       .eq('role', 'barber')
       .order('created_at')
 
@@ -65,8 +65,8 @@ export default function ClientWaitlist({ user }) {
         myQueueIndex = waitingEntries.findIndex(e => e.id === myEntry.id || e.client_id === user.id)
       }
 
-      // Check barber privacy setting from localStorage fallback or profile
-      const hideQueue = localStorage.getItem(`barber_hide_queue_${b.id}`) === 'true'
+      // Check barber privacy setting from DB
+      const hideQueue = b.hide_queue_count === true
 
       map[b.id] = {
         waiting:      waitingCount,
@@ -209,10 +209,45 @@ export default function ClientWaitlist({ user }) {
           const inMyQueue = myEntry?.status === 'waiting'
           const onChair   = myEntry?.status === 'in_service'
           const isActive  = b.is_active
+          const hideQueue = info?.hideQueue
+          const count     = info?.waiting ?? 0
+          const hasPersonalEntry = !!myEntry
+
+          // Count box colors
+          let countBoxBg = '#1a1a1a'
+          let countNumColor = '#c9a84c'
+          if (count === 0) { countBoxBg = '#0d2a1a'; countNumColor = '#2ecc71' }
+          else if (count === 1) { countBoxBg = '#2a2010'; countNumColor = '#c9a84c' }
 
           return (
             <div key={b.id} className={`cw-barber-card ${!isActive ? 'inactive' : ''}`}>
-              <div className="cw-barber-top">
+              <div className="cw-card-top-row">
+                {/* Left: Count indicator box */}
+                {hideQueue && !hasPersonalEntry ? (
+                  <div className="cw-count-box cw-count-hidden">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#555" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                    <span className="cw-count-label">private</span>
+                  </div>
+                ) : (
+                  <div className="cw-count-box" style={{ background: countBoxBg }}>
+                    <span className="cw-count-num" style={{ color: countNumColor }}>{count}</span>
+                    <span className="cw-count-label">waiting</span>
+                  </div>
+                )}
+
+                {/* Center: Name + badge */}
+                <div className="cw-barber-info-block">
+                  <span className="cw-barber-name">{b.name}</span>
+                  {badge && (
+                    <span className={`cw-queue-badge ${badge.cls}`}>{badge.label}</span>
+                  )}
+                  {!isActive && <span className="cw-inactive-tag">{t('badgeInactive')}</span>}
+                </div>
+
+                {/* Right: Avatar */}
                 <div className="cw-barber-avatar" style={{ overflow: 'hidden' }}>
                   {b.avatar_url ? (
                     <img src={b.avatar_url} alt={b.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -220,15 +255,9 @@ export default function ClientWaitlist({ user }) {
                     b.name[0]
                   )}
                 </div>
-                <div className="cw-barber-info">
-                  <span className="cw-barber-name">{b.name}</span>
-                  {badge && (
-                    <span className={`cw-queue-badge ${badge.cls}`}>{badge.label}</span>
-                  )}
-                </div>
-                {!isActive && <span className="cw-inactive-tag">{t('badgeInactive')}</span>}
               </div>
 
+              {/* Action button */}
               {isActive && (
                 onChair ? (
                   <div className="cw-on-chair-banner">{t('onChairBanner')}</div>

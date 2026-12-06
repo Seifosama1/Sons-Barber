@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLang } from '../context/LanguageContext'
 import { supabase } from '../lib/supabase'
+import { serviceUpdate } from '../lib/serviceDb'
 import Toast from '../components/Toast'
 import '../styles/settings.css'
 
@@ -33,8 +34,22 @@ export default function BarberSettings({ user, onBack }) {
   // Load barber privacy setting
   useEffect(() => {
     if (!user?.id) return
-    const stored = localStorage.getItem(`barber_hide_queue_${user.id}`)
-    setHideQueueCount(stored === 'true')
+    // Load from DB first (source of truth), fallback to localStorage
+    async function loadSetting() {
+      const { data } = await supabase
+        .from('profiles')
+        .select('hide_queue_count')
+        .eq('id', user.id)
+        .single()
+      if (data?.hide_queue_count !== undefined && data?.hide_queue_count !== null) {
+        setHideQueueCount(data.hide_queue_count)
+        localStorage.setItem(`barber_hide_queue_${user.id}`, data.hide_queue_count.toString())
+      } else {
+        const stored = localStorage.getItem(`barber_hide_queue_${user.id}`)
+        setHideQueueCount(stored === 'true')
+      }
+    }
+    loadSetting()
   }, [user?.id])
 
   function handleToggleQueueNotif(val) {
@@ -44,8 +59,14 @@ export default function BarberSettings({ user, onBack }) {
 
   async function handleToggleHideQueueCount(val) {
     setHideQueueCount(val)
+    setSavingPrivacy(true)
     localStorage.setItem(`barber_hide_queue_${user?.id}`, val.toString())
-    setToast({ msg: val ? (t('settingsBarberHideQueueCount') + ': ' + t('settingsActiveNow')) : t('settingsPassUpdated'), type: 'success' })
+
+    // Persist to DB so clients can read it (bypasses RLS via service key)
+    await serviceUpdate('profiles', { hide_queue_count: val }, 'id', user.id)
+    setSavingPrivacy(false)
+
+    setToast({ msg: val ? t('settingsBarberHideQueueDesc') : t('settingsPassUpdated'), type: 'success' })
   }
 
   async function handleUpdatePassword(e) {
