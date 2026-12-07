@@ -171,9 +171,33 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
     // 4. Clear localStorage timer
     localStorage.removeItem(`chair_start_${user.id}_${current.id}`)
 
-    // 5. Refresh queue
+    // 5. Auto-send turn reminder FCM notifications to all waiting clients
+    notifyAllWaitingClients(queue).catch(() => {})
+
+    // 6. Refresh queue
     fetchQueue()
     isFinishingRef.current = false
+  }
+
+  /* Auto-notify all waiting clients when a session finishes */
+  async function notifyAllWaitingClients(waitingList) {
+    if (!waitingList?.length) return
+    await Promise.all(
+      waitingList.map(async (entry, queueIdx) => {
+        if (!entry?.client_id) return
+        const { title: notifTitle, body: notifBody } = queueIdx === 0
+          ? await queueTurnText(entry.client_id, user.name)
+          : await queueUpdateText(entry.client_id, user.name, queueIdx)
+
+        await serviceInsert('notifications', {
+          target_user_id: entry.client_id,
+          title: notifTitle,
+          body: notifBody,
+          type: 'next_in_queue',
+          is_read: false,
+        })
+      })
+    )
   }
 
   /* Dismiss finished card after cashier receives them */

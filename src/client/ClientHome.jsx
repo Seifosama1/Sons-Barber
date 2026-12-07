@@ -492,7 +492,7 @@ export default function ClientHome({ user, onNavigateTab }) {
                 >
                   <div className="ch-barber-av">
                     {barber.avatar_url ? (
-                      <img src={barber.avatar_url} alt={barber.name} />
+                      <img src={barber.avatar_url} alt={barber.name} loading="lazy" decoding="async" />
                     ) : (
                       <span>{barber.name?.[0] || 'B'}</span>
                     )}
@@ -527,7 +527,7 @@ export default function ClientHome({ user, onNavigateTab }) {
                 >
                   <div className="ch-barbers-modal-av">
                     {barber.avatar_url
-                      ? <img src={barber.avatar_url} alt={barber.name} />
+                      ? <img src={barber.avatar_url} alt={barber.name} loading="lazy" decoding="async" />
                       : <span>{barber.name?.[0] || 'B'}</span>}
                   </div>
                   <div className="ch-barbers-modal-info">

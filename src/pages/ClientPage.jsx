@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLang } from '../context/LanguageContext'
 import { supabase } from '../lib/supabase'
@@ -6,11 +6,11 @@ import { useRealtime } from '../lib/useRealtime'
 import { requestNotificationPermission, showNativeNotification } from '../lib/nativeNotification'
 import { registerBarberPush } from '../lib/usePushNotifications'
 import ClientHome from '../client/ClientHome'
-import ClientWaitlist from '../client/ClientWaitlist'
-import ClientBarbers from '../client/ClientBarbers'
-import ClientProfile from '../client/ClientProfile'
-import ClientNotifications from '../client/ClientNotifications'
-import ClientSettings from '../client/ClientSettings'
+const ClientWaitlist = lazy(() => import('../client/ClientWaitlist'))
+const ClientBarbers = lazy(() => import('../client/ClientBarbers'))
+const ClientProfile = lazy(() => import('../client/ClientProfile'))
+const ClientNotifications = lazy(() => import('../client/ClientNotifications'))
+const ClientSettings = lazy(() => import('../client/ClientSettings'))
 import '../styles/client.css'
 
 export default function ClientPage() {
@@ -112,12 +112,14 @@ export default function ClientPage() {
         </button>
       </header>
       <main className="client-content">
-        {tab === 'home'          && <ClientHome          user={user} onNavigateTab={setTab} />}
-        {tab === 'waitlist'      && <ClientWaitlist      user={user} />}
-        {tab === 'barbers'       && <ClientBarbers       user={user} onNavigateTab={setTab} />}
-        {tab === 'notifications' && <ClientNotifications user={user} onUnreadChange={setUnread} />}
-        {tab === 'profile'       && <ClientProfile       user={user} onOpenSettings={() => setTab('settings')} />}
-        {tab === 'settings'      && <ClientSettings      user={user} onBack={() => setTab('profile')} />}
+        <Suspense fallback={null}>
+          {tab === 'home'          && <ClientHome          user={user} onNavigateTab={setTab} />}
+          {tab === 'waitlist'      && <ClientWaitlist      user={user} />}
+          {tab === 'barbers'       && <ClientBarbers       user={user} onNavigateTab={setTab} />}
+          {tab === 'notifications' && <ClientNotifications user={user} onUnreadChange={setUnread} />}
+          {tab === 'profile'       && <ClientProfile       user={user} onOpenSettings={() => setTab('settings')} />}
+          {tab === 'settings'      && <ClientSettings      user={user} onBack={() => setTab('profile')} />}
+        </Suspense>
       </main>
 
       <nav className="client-nav">

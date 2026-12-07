@@ -4,6 +4,7 @@ import { useLang } from '../context/LanguageContext'
 import { supabase } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
 import { requestNotificationPermission, showNativeNotification } from '../lib/nativeNotification'
+import { registerBarberPush } from '../lib/usePushNotifications'
 import BarberHomeTab from '../barber/BarberHomeTab'
 import BarberScheduleTab from '../barber/BarberScheduleTab'
 import BarberQueueTab from '../barber/BarberQueueTab'
@@ -22,6 +23,7 @@ export default function BarberPage() {
   useEffect(() => {
     if (!user?.id) return
     requestNotificationPermission()
+    registerBarberPush(user.id)
     fetchWaitingCount()
     checkNewAppointments()
   }, [user?.id])
