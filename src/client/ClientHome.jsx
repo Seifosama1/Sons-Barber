@@ -8,6 +8,7 @@ import BookingSheet from './BookingSheet'
 import Toast from '../components/Toast'
 import { ClientHomeSkeleton } from '../components/ClientSkeletons'
 import BarberProfileViewModal from './BarberProfileViewModal'
+import RatingPopupModal from './RatingPopupModal'
 
 export default function ClientHome({ user, onNavigateTab }) {
   const { t, lang } = useLang()
@@ -682,6 +683,15 @@ export default function ClientHome({ user, onNavigateTab }) {
           }}
         />
       )}
+
+      {/* Session Rating Popup Modal */}
+      <RatingPopupModal
+        user={user}
+        barbers={barbers}
+        onRated={() => {
+          setToast({ msg: t('ratingDone') || (lang === 'ar' ? 'شكراً على تقييمك!' : 'Thank you for your rating!'), type: 'success' })
+        }}
+      />
 
       {/* Cancel Confirm Modal */}
       {showCancelConfirm && nextAppt && (
