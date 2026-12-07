@@ -79,6 +79,41 @@ export default function DashTab({ user, onNavigateTab }) {
     if (selectedBarber) fetchAppointments()
   }, [selectedDay, selectedBarber])
 
+  // Auto-close shop when current time is past set working hours
+  useEffect(() => {
+    function isOutsideWorkingHours(openTime, closeTime) {
+      if (!openTime || !closeTime || openTime === closeTime) return false
+      const [openH, openM] = openTime.split(':').map(Number)
+      const [closeH, closeM] = closeTime.split(':').map(Number)
+      if ([openH, openM, closeH, closeM].some(Number.isNaN)) return false
+
+      const now = new Date()
+      const nowMinutes = now.getHours() * 60 + now.getMinutes()
+      const openMinutes = openH * 60 + openM
+      const closeMinutes = closeH * 60 + closeM
+
+      if (openMinutes < closeMinutes) {
+        return nowMinutes >= closeMinutes || nowMinutes < openMinutes
+      }
+      return nowMinutes >= closeMinutes && nowMinutes < openMinutes
+    }
+
+    async function autoCloseIfPastHours() {
+      if (!shopSettings.is_open) return
+      if (!isOutsideWorkingHours(shopSettings.open_time, shopSettings.close_time)) return
+
+      setShopSettings(s => ({ ...s, is_open: false }))
+      await supabase
+        .from('shop_settings')
+        .update({ is_open: false, updated_at: new Date().toISOString() })
+        .eq('id', 1)
+    }
+
+    autoCloseIfPastHours()
+    const id = setInterval(autoCloseIfPastHours, 60000)
+    return () => clearInterval(id)
+  }, [shopSettings.is_open, shopSettings.open_time, shopSettings.close_time])
+
   // ── Realtime subscriptions ──
   // 1. New/updated appointment → refresh requests list + stats
   useRealtime('appointments', {}, (payload) => {
