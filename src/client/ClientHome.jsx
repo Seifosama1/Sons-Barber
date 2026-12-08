@@ -74,6 +74,8 @@ export default function ClientHome({ user, onNavigateTab }) {
   }, [services.length, lang])
 
   // Barbers scroll arrows state check
+  const [canScrollBarbersLeft, setCanScrollBarbersLeft] = useState(false)
+  const [canScrollBarbersRight, setCanScrollBarbersRight] = useState(false)
   const checkBarbersScroll = useCallback(() => {
     const el = barbersStripRef.current
     if (!el) return
