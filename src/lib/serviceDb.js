@@ -32,7 +32,7 @@ export async function serviceInsert(table, row) {
   }
   const data = await res.json()
 
-  // Whenever a notification is inserted, automatically trigger background FCM push
+  // Whenever a notification is inserted, automatically trigger background FCM + Web Push
   if (table === 'notifications' && row?.target_user_id) {
     triggerFcmPush({
       targetUserId: row.target_user_id,
@@ -43,6 +43,13 @@ export async function serviceInsert(table, row) {
         action_url: row.action_url || '',
         id: row.id || ''
       }
+    }).catch(() => {})
+
+    triggerWebPush({
+      client_id: row.target_user_id,
+      title: row.title || 'Sons Barber ✂️',
+      body: row.body || '',
+      tag: row.type ? `notif-${row.type}-${row.id || Date.now()}` : `client-notif-${row.target_user_id}`,
     }).catch(() => {})
   }
 
@@ -58,6 +65,21 @@ async function triggerFcmPush(payload) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
+    }).catch(() => {})
+  } catch {}
+}
+
+async function triggerWebPush(payload) {
+  try {
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || SERVICE_KEY
+    fetch(`${SUPABASE_URL}/functions/v1/notify-client`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${anonKey}`,
+        'apikey': anonKey,
+      },
+      body: JSON.stringify(payload),
     }).catch(() => {})
   } catch {}
 }
