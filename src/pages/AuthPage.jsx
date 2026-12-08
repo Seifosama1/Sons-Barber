@@ -5,7 +5,7 @@ import PhoneInput from '../components/PhoneInput'
 import '../styles/auth.css'
 
 export default function AuthPage() {
-  const { login, signup, error, setError } = useAuth()
+  const { login, signup, sendResetCode, verifyResetCode, updatePassword, error, setError } = useAuth()
   const { t } = useLang()
   const [mode, setMode] = useState('login')
 
@@ -19,9 +19,18 @@ export default function AuthPage() {
   const [signupPhone, setSignupPhone] = useState('')
   const [signupPassword, setSignupPassword] = useState('')
   const [signupConfirm, setSignupConfirm] = useState('')
-  const [signupBirthday, setSignupBirthday] = useState('')
+  const [signupEmail, setSignupEmail] = useState('')
   const [showSignupPass, setShowSignupPass] = useState(false)
   const [showConfirmPass, setShowConfirmPass] = useState(false)
+
+  // Forgot / Reset password fields
+  const [resetStep, setResetStep] = useState('email') // 'email' | 'code' | 'password'
+  const [resetEmail, setResetEmail] = useState('')
+  const [resetCode, setResetCode] = useState('')
+  const [resetPassword, setResetPassword] = useState('')
+  const [resetConfirm, setResetConfirm] = useState('')
+  const [showResetPass, setShowResetPass] = useState(false)
+  const [resetSuccess, setResetSuccess] = useState(false)
 
   const [localError, setLocalError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -37,13 +46,20 @@ export default function AuthPage() {
     setError('')
     setLocalError('')
     setSubmitting(false)
+    if (m === 'forgot') {
+      setResetStep('email')
+      setResetCode('')
+      setResetPassword('')
+      setResetConfirm('')
+      setResetSuccess(false)
+    }
   }
 
   async function handleLogin(e) {
     e.preventDefault()
     setLocalError('')
     if (!loginPhone && !loginPassword) { setLocalError(t('errFillAll')); triggerShake(['phone', 'password']); return }
-    if (!loginPhone)                   { setLocalError(t('errEnterPhone')); triggerShake(['phone']); return }
+    if (!/^01[0125]\d{8}$/.test(loginPhone)) { setLocalError(t('errEnterPhone')); triggerShake(['phone']); return }
     if (!loginPassword)                { setLocalError(t('errFillAll')); triggerShake(['password']); return }
     setSubmitting(true)
     const ok = await login(loginPhone, loginPassword)
@@ -53,14 +69,53 @@ export default function AuthPage() {
   async function handleSignup(e) {
     e.preventDefault()
     setLocalError('')
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!signupName.trim())               { setLocalError(t('errEnterName'));  triggerShake(['name']); return }
-    if (!signupPhone)                     { setLocalError(t('errEnterPhone')); triggerShake(['phone']); return }
-    if (!signupBirthday)                  { setLocalError(t('errEnterBday'));  triggerShake(['birthday']); return }
+    if (!/^01[0125]\d{8}$/.test(signupPhone)) { setLocalError(t('errEnterPhone')); triggerShake(['phone']); return }
+    if (!emailRegex.test(signupEmail.trim())) { setLocalError(t('errEnterEmail')); triggerShake(['email']); return }
     if (signupPassword.length < 6)        { setLocalError(t('errMinPass'));    triggerShake(['password']); return }
     if (signupPassword !== signupConfirm) { setLocalError(t('errPassMatch'));  triggerShake(['confirm']); return }
     setSubmitting(true)
-    const ok = await signup({ name: signupName.trim(), phone: signupPhone, password: signupPassword, birthday: signupBirthday })
+    const ok = await signup({ name: signupName.trim(), phone: signupPhone, email: signupEmail.trim(), password: signupPassword })
     if (!ok) setSubmitting(false)
+  }
+
+  async function handleSendResetCode(e) {
+    e.preventDefault()
+    setLocalError('')
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(resetEmail.trim())) { setLocalError(t('errEnterEmail')); triggerShake(['resetEmail']); return }
+    setSubmitting(true)
+    const ok = await sendResetCode(resetEmail.trim())
+    setSubmitting(false)
+    if (ok) setResetStep('code')
+    else triggerShake(['resetEmail'])
+  }
+
+  async function handleVerifyResetCode(e) {
+    e.preventDefault()
+    setLocalError('')
+    if (!resetCode.trim()) { setLocalError(t('errEnterCode')); triggerShake(['resetCode']); return }
+    setSubmitting(true)
+    const ok = await verifyResetCode(resetEmail.trim(), resetCode.trim())
+    setSubmitting(false)
+    if (ok) setResetStep('password')
+    else triggerShake(['resetCode'])
+  }
+
+  async function handleUpdatePassword(e) {
+    e.preventDefault()
+    setLocalError('')
+    if (resetPassword.length < 6)       { setLocalError(t('errMinPass'));   triggerShake(['resetPassword']); return }
+    if (resetPassword !== resetConfirm) { setLocalError(t('errPassMatch')); triggerShake(['resetConfirm']); return }
+    setSubmitting(true)
+    const ok = await updatePassword(resetPassword, resetEmail)
+    setSubmitting(false)
+    if (ok) {
+      setResetSuccess(true)
+    } else {
+      triggerShake(['resetPassword'])
+    }
   }
 
   const displayError = localError
@@ -89,15 +144,17 @@ export default function AuthPage() {
 
         {/* Card */}
         <div className="auth-card">
-          <div className="auth-tabs">
-            <button className={`auth-tab ${mode === 'login' ? 'active' : ''}`} onClick={() => switchMode('login')}>
-              {t('login')}
-            </button>
-            <button className={`auth-tab ${mode === 'signup' ? 'active' : ''}`} onClick={() => switchMode('signup')}>
-              {t('signup')}
-            </button>
-            <div className={`tab-slider ${mode === 'signup' ? 'slide-left' : ''}`} />
-          </div>
+          {mode !== 'forgot' && (
+            <div className="auth-tabs">
+              <button className={`auth-tab ${mode === 'login' ? 'active' : ''}`} onClick={() => switchMode('login')}>
+                {t('login')}
+              </button>
+              <button className={`auth-tab ${mode === 'signup' ? 'active' : ''}`} onClick={() => switchMode('signup')}>
+                {t('signup')}
+              </button>
+              <div className={`tab-slider ${mode === 'signup' ? 'slide-left' : ''}`} />
+            </div>
+          )}
 
           {/* Error */}
           {displayError && (
@@ -128,6 +185,11 @@ export default function AuthPage() {
               <button className="auth-submit" type="submit" disabled={submitting}>
                 {submitting ? <span className="btn-spinner" /> : t('loginBtn')}
               </button>
+              <p className="auth-switch-hint" style={{ marginBottom: 6 }}>
+                <button type="button" className="link-btn" onClick={() => switchMode('forgot')}>
+                  {t('forgotPassword')}
+                </button>
+              </p>
               <p className="auth-switch-hint">
                 {t('noAccount')}{' '}
                 <button type="button" className="link-btn" onClick={() => switchMode('signup')}>
@@ -149,15 +211,11 @@ export default function AuthPage() {
                 <label className="field-label">{t('phone')}</label>
                 <PhoneInput value={signupPhone} onChange={setSignupPhone} hasError={shakeFields.includes('phone')} />
               </div>
-              <div className={`field-group ${shakeFields.includes('birthday') ? 'field-shake' : ''}`}>
-                <label className="field-label">{t('birthday')}</label>
-                <div className="date-wrapper">
-                  <input className={`field-input date-input ${shakeFields.includes('birthday') ? 'input-error' : ''}`}
-                    type="date" value={signupBirthday}
-                    max={new Date().toISOString().split('T')[0]}
-                    onChange={e => setSignupBirthday(e.target.value)} />
-                  <span className="date-icon"><CalendarIcon /></span>
-                </div>
+              <div className={`field-group ${shakeFields.includes('email') ? 'field-shake' : ''}`}>
+                <label className="field-label">{t('email')}</label>
+                <input className={`field-input ${shakeFields.includes('email') ? 'input-error' : ''}`}
+                  type="email" placeholder={t('enterEmail')}
+                  value={signupEmail} onChange={e => setSignupEmail(e.target.value)} autoComplete="email" dir="ltr" />
               </div>
               <div className={`field-group ${shakeFields.includes('password') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('password')}</label>
@@ -176,7 +234,7 @@ export default function AuthPage() {
                 <label className="field-label">{t('confirmPassword')}</label>
                 <div className="password-wrapper">
                   <input
-                    className={`field-input ${shakeFields.includes('confirm') ? 'input-error' : signupConfirm && signupPassword !== signupConfirm ? 'input-error' : signupConfirm && signupPassword === signupConfirm ? 'input-success' : ''}`}
+                    className={`field-input ${shakeFields.includes('confirm') ? 'input-error' : signupConfirm && signupPassword === signupConfirm ? 'input-success' : ''}`}
                     type={showConfirmPass ? 'text' : 'password'}
                     placeholder={t('repeatPassword')} value={signupConfirm}
                     onChange={e => setSignupConfirm(e.target.value)} autoComplete="new-password" />
@@ -195,6 +253,87 @@ export default function AuthPage() {
                 </button>
               </p>
             </form>
+          )}
+
+          {mode === 'forgot' && (
+            <div className="auth-form">
+              <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 6px', textAlign: 'center', color: 'var(--text-primary, #fff)' }}>
+                {t('resetTitle')}
+              </h2>
+
+              {resetSuccess && (
+                <div className="auth-error" style={{ background: 'rgba(46, 204, 113, 0.14)', borderColor: '#2ecc71', color: '#2ecc71' }}>
+                  {t('passUpdated')}
+                </div>
+              )}
+
+              {resetStep === 'email' && (
+                <form className="auth-form" onSubmit={handleSendResetCode} noValidate style={{ padding: 0 }}>
+                  <p style={{ fontSize: 13, color: 'var(--text-muted, #aaa)', textAlign: 'center', margin: '0 0 12px' }}>
+                    {t('resetEmailDesc')}
+                  </p>
+                  <div className={`field-group ${shakeFields.includes('resetEmail') ? 'field-shake' : ''}`}>
+                    <label className="field-label">{t('email')}</label>
+                    <input className={`field-input ${shakeFields.includes('resetEmail') ? 'input-error' : ''}`}
+                      type="email" placeholder={t('enterEmail')}
+                      value={resetEmail} onChange={e => setResetEmail(e.target.value)} autoComplete="email" dir="ltr" />
+                  </div>
+                  <button className="auth-submit" type="submit" disabled={submitting}>
+                    {submitting ? <span className="btn-spinner" /> : t('sendCodeBtn')}
+                  </button>
+                </form>
+              )}
+
+              {resetStep === 'code' && (
+                <form className="auth-form" onSubmit={handleVerifyResetCode} noValidate style={{ padding: 0 }}>
+                  <p style={{ fontSize: 13, color: 'var(--text-muted, #aaa)', textAlign: 'center', margin: '0 0 12px' }}>
+                    {t('resetCodeDesc')} <strong dir="ltr">{resetEmail}</strong>
+                  </p>
+                  <div className={`field-group ${shakeFields.includes('resetCode') ? 'field-shake' : ''}`}>
+                    <label className="field-label">{t('resetCode')}</label>
+                    <input className={`field-input ${shakeFields.includes('resetCode') ? 'input-error' : ''}`}
+                      type="text" inputMode="numeric" placeholder={t('enterCode')}
+                      value={resetCode} onChange={e => setResetCode(e.target.value)} dir="ltr" />
+                  </div>
+                  <button className="auth-submit" type="submit" disabled={submitting}>
+                    {submitting ? <span className="btn-spinner" /> : t('verifyCodeBtn')}
+                  </button>
+                </form>
+              )}
+
+              {resetStep === 'password' && !resetSuccess && (
+                <form className="auth-form" onSubmit={handleUpdatePassword} noValidate style={{ padding: 0 }}>
+                  <div className={`field-group ${shakeFields.includes('resetPassword') ? 'field-shake' : ''}`}>
+                    <label className="field-label">{t('newPassword')}</label>
+                    <div className="password-wrapper">
+                      <input className={`field-input ${shakeFields.includes('resetPassword') ? 'input-error' : ''}`}
+                        type={showResetPass ? 'text' : 'password'}
+                        placeholder={t('minPassword')} value={resetPassword}
+                        onChange={e => setResetPassword(e.target.value)} autoComplete="new-password" />
+                      <button type="button" className="eye-btn" onClick={() => setShowResetPass(v => !v)} tabIndex={-1}>
+                        {showResetPass ? <EyeOffIcon /> : <EyeIcon />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className={`field-group ${shakeFields.includes('resetConfirm') ? 'field-shake' : ''}`}>
+                    <label className="field-label">{t('confirmPassword')}</label>
+                    <input className={`field-input ${shakeFields.includes('resetConfirm') ? 'input-error' : ''}`}
+                      type={showResetPass ? 'text' : 'password'}
+                      placeholder={t('repeatPassword')} value={resetConfirm}
+                      onChange={e => setResetConfirm(e.target.value)} autoComplete="new-password" />
+                  </div>
+                  <button className="auth-submit" type="submit" disabled={submitting}>
+                    {submitting ? <span className="btn-spinner" /> : t('updatePassBtn')}
+                  </button>
+                </form>
+              )}
+
+              <p className="auth-switch-hint">
+                <button type="button" className="link-btn" onClick={() => switchMode('login')}>
+                  {t('backToLogin')}
+                </button>
+              </p>
+            </div>
           )}
         </div>
 

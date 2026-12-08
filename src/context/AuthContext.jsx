@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { checkAuthRateLimit } from '../lib/rateLimit'
 
@@ -12,10 +12,56 @@ function phoneToEmail(phone) {
 
 const AuthContext = createContext(null)
 
+const CACHED_USER_KEY = 'sons_barber_user'
+
+function loadCachedUser() {
+  try {
+    const raw = localStorage.getItem(CACHED_USER_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function saveCachedUser(u) {
+  try {
+    if (u) {
+      localStorage.setItem(CACHED_USER_KEY, JSON.stringify(u))
+    } else {
+      localStorage.removeItem(CACHED_USER_KEY)
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)       // { id, name, phone, role, birthday }
-  const [loading, setLoading] = useState(true) // true while session is being restored
+  const [user, setUserState] = useState(() => loadCachedUser()) // { id, name, phone, email, role }
+  const [loading, setLoading] = useState(() => !loadCachedUser()) // true while session is being restored if no cache
   const [error, setError] = useState('')
+  const userRef = useRef(user)
+
+  function setUser(updater) {
+    setUserState(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      userRef.current = next
+      saveCachedUser(next)
+      return next
+    })
+  }
+
+  // Keep Supabase auto-refresh aligned with app/tab visibility (important for Capacitor & mobile browsers)
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        supabase.auth.startAutoRefresh()
+      } else {
+        supabase.auth.stopAutoRefresh()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+  }, [])
 
   // Restore session on mount
   useEffect(() => {
@@ -29,13 +75,13 @@ export function AuthProvider({ children }) {
       setLoading(false)
     })
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
         // If user is already loaded and matches current session, avoid blank flickers
-        if (user?.id !== session.user.id) {
+        if (userRef.current?.id !== session.user.id) {
           await fetchProfile(session.user.id)
         }
-      } else {
+      } else if (event === 'SIGNED_OUT') {
         setUser(null)
         setLoading(false)
       }
@@ -82,7 +128,7 @@ export function AuthProvider({ children }) {
           id:           data.id,
           name:         data.name || 'عميل',
           phone:        data.phone,
-          birthday:     data.birthday,
+          email:        data.email || '',
           role:         data.role || (data.phone === ADMIN_PHONE ? 'admin' : 'client'),
           avatar_url:   data.avatar_url,
           avatarUrl:    data.avatar_url,
@@ -103,7 +149,7 @@ export function AuthProvider({ children }) {
           id: userId,
           name: meta.name || 'عميل',
           phone: meta.phone || '',
-          birthday: meta.birthday || '',
+          email: meta.email || '',
           role: meta.role || (meta.phone === ADMIN_PHONE ? 'admin' : 'client'),
           total_cuts: 0,
           loyalty_cuts: 0,
@@ -127,8 +173,15 @@ export function AuthProvider({ children }) {
       return false
     }
 
-    const email = phoneToEmail(cleanPhone)
     setLoading(true)
+    let email = phoneToEmail(cleanPhone)
+    const { data: resolvedEmail } = await supabase.rpc('get_email_by_phone', {
+      p_phone: cleanPhone,
+    })
+    if (resolvedEmail) {
+      email = resolvedEmail
+    }
+
     const { data: authData, error: err } = await supabase.auth.signInWithPassword({ email, password })
     if (err) {
       setError('errPhonePass')
@@ -144,9 +197,10 @@ export function AuthProvider({ children }) {
     return true
   }
 
-  async function signup({ name, phone, password, birthday }) {
+  async function signup({ name, phone, email, password }) {
     setError('')
     const cleanPhone = phone.replace(/\s/g, '')
+    const cleanEmail = email.trim().toLowerCase()
 
     // Rate limit: max 5 signup attempts per 15 minutes per phone
     const rl = checkAuthRateLimit(cleanPhone)
@@ -155,29 +209,95 @@ export function AuthProvider({ children }) {
       return false
     }
 
-    const email = phoneToEmail(cleanPhone)
+    // Check if phone number is already registered
+    const { data: existingEmail } = await supabase.rpc('get_email_by_phone', {
+      p_phone: cleanPhone,
+    })
+    if (existingEmail) {
+      setError('errPhoneUsed')
+      return false
+    }
 
     // Determine role — admin phone gets admin role
     const role = cleanPhone === ADMIN_PHONE ? 'admin' : 'client'
 
     const { error: err } = await supabase.auth.signUp({
-      email,
+      email: cleanEmail,
       password,
       options: {
-        data: { name, phone: cleanPhone, birthday, role },
+        data: { name, phone: cleanPhone, email: cleanEmail, role },
       },
     })
 
     if (err) {
       console.error('Signup error:', err)
       if (err.message.includes('already registered') || err.message.includes('already been registered')) {
-        setError('errPhoneUsed')
+        setError('errEmailUsed')
       } else if (err.message.includes('Password should be')) {
         setError('errMinPass')
       } else {
         setError(err.message)
       }
       return false
+    }
+    return true
+  }
+
+  async function sendResetCode(email) {
+    setError('')
+    const cleanEmail = email.trim().toLowerCase()
+    const rl = checkAuthRateLimit(`reset:${cleanEmail}`)
+    if (!rl.allowed) {
+      setError(`تم تجاوز الحد المسموح به. انتظر ${rl.resetIn} دقيقة قبل المحاولة مرة أخرى`)
+      return false
+    }
+
+    const { error: err } = await supabase.auth.resetPasswordForEmail(cleanEmail)
+    if (err) {
+      console.error('Reset email error:', err)
+      setError('errResetSend')
+      return false
+    }
+    return true
+  }
+
+  async function verifyResetCode(email, code) {
+    setError('')
+    const cleanEmail = email.trim().toLowerCase()
+    const { error: err } = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: code.trim(),
+      type: 'recovery',
+    })
+    if (err) {
+      console.error('Verify OTP error:', err)
+      setError('errInvalidCode')
+      return false
+    }
+    return true
+  }
+
+  async function updatePassword(newPassword, email) {
+    setError('')
+    const { data, error: err } = await supabase.auth.updateUser({ password: newPassword })
+    if (err) {
+      console.error('Update password error:', err)
+      if (err.message.includes('Password should be')) {
+        setError('errMinPass')
+      } else {
+        setError(err.message)
+      }
+      return false
+    }
+    const targetEmail = (email || data?.user?.email || '').trim().toLowerCase()
+    if (targetEmail) {
+      const { error: signInErr } = await supabase.auth.signInWithPassword({
+        email: targetEmail,
+        password: newPassword,
+      })
+      if (signInErr) {
+        console.error('Auto sign-in after password update error:', signInErr)
+      }
     }
     return true
   }
@@ -189,7 +309,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, setError, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, loading, error, setError, login, signup, logout, sendResetCode, verifyResetCode, updatePassword }}>
       {children}
     </AuthContext.Provider>
   )
