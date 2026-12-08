@@ -213,7 +213,6 @@ export default function ClientWaitlist({ user }) {
           const isActive  = b.is_active
           const hideQueue = info?.hideQueue
           const count     = info?.waiting ?? 0
-          const hasPersonalEntry = !!myEntry
 
           // Count box colors
           let countBoxBg = '#1a1a1a'
@@ -225,7 +224,7 @@ export default function ClientWaitlist({ user }) {
             <div key={b.id} className={`cw-barber-card ${!isActive ? 'inactive' : ''}`}>
               <div className="cw-card-top-row">
                 {/* Left: Count indicator box */}
-                {hideQueue && !hasPersonalEntry ? (
+                {hideQueue ? (
                   <div className="cw-count-box cw-count-hidden">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#555" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
