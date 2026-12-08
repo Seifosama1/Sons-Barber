@@ -454,6 +454,36 @@
   text-align: center;
 }
 
+/* ── 6-digit OTP squares ── */
+.otp-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.5rem;
+  direction: ltr;
+}
+.otp-box {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-family: 'Inter', sans-serif;
+  color: #f5f5f5;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.otp-box:focus {
+  border-color: #c9a84c;
+  background: rgba(201, 168, 76, 0.08);
+  box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.15);
+}
+.otp-box.input-error {
+  border-color: #ef4444;
+}
+
 /* ── Tablet / desktop enhancement (not mobile-first concern) ── */
 @media (min-width: 540px) {
   .auth-card { padding: 2rem 1.75rem; }

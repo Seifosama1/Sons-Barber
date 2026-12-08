@@ -267,7 +267,7 @@
 /* Next Client Gold Card */
 .bh-next-card {
   background: linear-gradient(135deg, #17130a, #0e0d0a);
-  border: 1px solid rgba(201, 168, 76, 0.35);
+  border: 1px solid #24211a;
   border-radius: 20px;
   padding: 1.1rem;
   margin-bottom: 1rem;
@@ -279,8 +279,8 @@
 
 .bh-next-card.chair-active {
   background: linear-gradient(135deg, #1f1707, #120e03);
-  border: 1px solid rgba(201, 168, 76, 0.6);
-  box-shadow: 0 0 15px rgba(201, 168, 76, 0.12);
+  border: 1px solid #24211a;
+  box-shadow: 0 0 15px rgba(201, 168, 76, 0.06);
 }
 
 .bh-next-label {
@@ -304,9 +304,9 @@
 .bh-next-badge {
   font-size: 0.72rem;
   padding: 3px 9px;
-  background: #1e1910;
-  color: var(--gold, #c9a84c);
-  border: 1px solid rgba(201, 168, 76, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: #a3a3a3;
+  border: 1px solid #24211a;
   border-radius: 8px;
   font-weight: 600;
 }

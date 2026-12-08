@@ -291,9 +291,39 @@ export default function AuthPage() {
                   </p>
                   <div className={`field-group ${shakeFields.includes('resetCode') ? 'field-shake' : ''}`}>
                     <label className="field-label">{t('resetCode')}</label>
-                    <input className={`field-input ${shakeFields.includes('resetCode') ? 'input-error' : ''}`}
-                      type="text" inputMode="numeric" placeholder={t('enterCode')}
-                      value={resetCode} onChange={e => setResetCode(e.target.value)} dir="ltr" />
+                    <div className="otp-boxes" dir="ltr" onPaste={e => {
+                      const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
+                      if (!pasted) return
+                      e.preventDefault()
+                      setResetCode(pasted)
+                      const nextIdx = Math.min(pasted.length, 5)
+                      document.getElementById(`otp-box-${nextIdx}`)?.focus()
+                    }}>
+                      {Array.from({ length: 6 }).map((_, idx) => (
+                        <input
+                          key={idx}
+                          id={`otp-box-${idx}`}
+                          className={`otp-box ${shakeFields.includes('resetCode') ? 'input-error' : ''}`}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={1}
+                          value={resetCode[idx] || ''}
+                          onChange={e => {
+                            const val = e.target.value.replace(/\D/g, '').slice(-1)
+                            const chars = Array.from({ length: 6 }, (_, i) => resetCode[i] || '')
+                            chars[idx] = val
+                            setResetCode(chars.join(''))
+                            if (val && idx < 5) document.getElementById(`otp-box-${idx + 1}`)?.focus()
+                          }}
+                          onKeyDown={e => {
+                            if (e.key === 'Backspace' && !resetCode[idx] && idx > 0) {
+                              document.getElementById(`otp-box-${idx - 1}`)?.focus()
+                            }
+                          }}
+                          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                        />
+                      ))}
+                    </div>
                   </div>
                   <button className="auth-submit" type="submit" disabled={submitting}>
                     {submitting ? <span className="btn-spinner" /> : t('verifyCodeBtn')}
