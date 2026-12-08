@@ -23,8 +23,11 @@ export async function registerBarberPush(userId) {
   }
 
   try {
-    // 1. Request permission (won't re-ask if already granted/denied)
-    const perm = await Notification.requestPermission()
+    // 1. Request permission (skip prompt if already granted; on iOS PWA this must be triggered by user tap when 'default')
+    let perm = Notification.permission
+    if (perm === 'default') {
+      perm = await Notification.requestPermission()
+    }
     if (perm !== 'granted') return { ok: false, reason: 'permission_denied' }
 
     // 2. Wait for the service worker

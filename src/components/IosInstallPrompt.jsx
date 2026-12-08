@@ -1,19 +1,38 @@
 import { useState, useEffect } from 'react'
-import { isIosDevice, isStandaloneMode } from '../lib/deviceDetect'
+import {
+  isIosDevice,
+  isIosNonSafariBrowser,
+  isNativePlatform,
+  isStandaloneMode,
+} from '../lib/deviceDetect'
 import { useLang } from '../context/LanguageContext'
+import '../styles/iosPrompts.css'
 
 const DISMISS_KEY = 'ios_install_prompt_dismissed'
+const SESSION_AUTO_KEY = 'ios_install_modal_shown'
 
 export default function IosInstallPrompt() {
   const { lang } = useLang()
   const isAr = lang === 'ar'
   const [visible, setVisible] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
+  const [nonSafari, setNonSafari] = useState(false)
 
   useEffect(() => {
+    if (isNativePlatform()) return
     const dismissed = localStorage.getItem(DISMISS_KEY) === '1'
     if (!dismissed && isIosDevice() && !isStandaloneMode()) {
+      setNonSafari(isIosNonSafariBrowser())
       setVisible(true)
+
+      // Automatically open the Add to Home Screen popup on first visit
+      if (sessionStorage.getItem(SESSION_AUTO_KEY) !== '1') {
+        const timer = setTimeout(() => {
+          sessionStorage.setItem(SESSION_AUTO_KEY, '1')
+          setShowGuide(true)
+        }, 500)
+        return () => clearTimeout(timer)
+      }
     }
   }, [])
 
@@ -27,18 +46,16 @@ export default function IosInstallPrompt() {
 
   return (
     <>
-      {/* Floating Install Button */}
-      <div
-        dir={isAr ? 'rtl' : 'ltr'}
-        className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-zinc-900/95 text-white border border-amber-500/40 rounded-full px-4 py-2.5 shadow-xl backdrop-blur-md"
-      >
+      {/* Floating Install Pill */}
+      <div dir={isAr ? 'rtl' : 'ltr'} className="ios-pill">
         <button
           type="button"
           onClick={() => setShowGuide(true)}
-          className="flex items-center gap-2 text-sm font-semibold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
+          className="ios-pill-action"
         >
           <svg
-            className="w-4 h-4 shrink-0"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -57,9 +74,9 @@ export default function IosInstallPrompt() {
           type="button"
           onClick={handleDismiss}
           aria-label={isAr ? 'إغلاق' : 'Dismiss'}
-          className="text-zinc-400 hover:text-white p-0.5 rounded-full transition-colors cursor-pointer"
+          className="ios-pill-dismiss"
         >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
@@ -69,44 +86,52 @@ export default function IosInstallPrompt() {
       {showGuide && (
         <div
           dir={isAr ? 'rtl' : 'ltr'}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className="ios-modal-backdrop"
           onClick={() => setShowGuide(false)}
         >
-          <div
-            className="w-full max-w-sm bg-zinc-900 border border-zinc-700/80 rounded-2xl p-5 text-white shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-amber-400">
-                {isAr ? 'إضافة التطبيق للشاشة الرئيسية' : 'Add to Home Screen'}
-              </h3>
+          <div className="ios-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-modal-header">
+              <div className="ios-modal-title-wrap">
+                <img src="/app-icon-gold.png" alt="Sons Barber" className="ios-modal-app-icon" />
+                <h3 className="ios-modal-title">
+                  {isAr ? 'تثبيت التطبيق على iPhone' : 'Install Sons Barber'}
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="text-zinc-400 hover:text-white p-1 cursor-pointer"
+                className="ios-modal-close"
                 aria-label={isAr ? 'إغلاق' : 'Close'}
               >
-                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M18 6 6 18M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            <p className="text-sm text-zinc-300 leading-relaxed">
+            {nonSafari && (
+              <div className="ios-modal-warning">
+                {isAr
+                  ? 'افتح هذا الرابط في متصفح Safari أولاً لتتمكن من تثبيت التطبيق وتفعيل الإشعارات.'
+                  : 'Open this page in Safari first so you can install the app and receive notifications.'}
+              </div>
+            )}
+
+            <p className="ios-modal-desc">
               {isAr
-                ? 'لتثبيت التطبيق على جهاز iPhone أو iPad عبر Safari، اتبع الخطوات التالية:'
-                : 'To install this app on your iPhone or iPad via Safari, follow these steps:'}
+                ? 'أضف التطبيق إلى الشاشة الرئيسية لتجربة أسرع وتلقي إشعارات المواعيد والطابور مباشرة:'
+                : 'Add this app to your Home Screen for a native experience and to receive appointment & queue notifications:'}
             </p>
 
-            <ol className="space-y-3 text-sm text-zinc-200">
-              <li className="flex items-center gap-3 bg-zinc-800/70 rounded-xl p-3">
-                <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 font-bold shrink-0">
-                  1
-                </span>
-                <span className="flex items-center gap-1.5 flex-wrap">
+            <ol className="ios-modal-steps">
+              <li className="ios-modal-step">
+                <span className="ios-modal-step-num">1</span>
+                <span className="ios-modal-step-text">
                   {isAr ? 'اضغط على زر المشاركة' : 'Tap the Share button'}
                   <svg
-                    className="w-5 h-5 text-blue-400 inline shrink-0"
+                    className="ios-share-icon"
+                    width="18"
+                    height="18"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -118,34 +143,41 @@ export default function IosInstallPrompt() {
                     <polyline points="16 6 12 2 8 6" />
                     <line x1="12" y1="2" x2="12" y2="15" />
                   </svg>
-                  {isAr ? 'في شريط Safari.' : 'in the Safari toolbar.'}
+                  {isAr ? 'في أسفل متصفح Safari.' : 'in the Safari toolbar.'}
                 </span>
               </li>
 
-              <li className="flex items-center gap-3 bg-zinc-800/70 rounded-xl p-3">
-                <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 font-bold shrink-0">
-                  2
-                </span>
+              <li className="ios-modal-step">
+                <span className="ios-modal-step-num">2</span>
                 <span>
                   {isAr
-                    ? 'اختر "إضافة إلى الشاشة الرئيسية" (Add to Home Screen).'
-                    : 'Select "Add to Home Screen" from the menu.'}
+                    ? 'اختر "إضافة إلى الشاشة الرئيسية" (Add to Home Screen) ثم اضغط "إضافة".'
+                    : 'Select "Add to Home Screen", then tap "Add".'}
+                </span>
+              </li>
+
+              <li className="ios-modal-step">
+                <span className="ios-modal-step-num">3</span>
+                <span>
+                  {isAr
+                    ? 'افتح التطبيق من الشاشة الرئيسية وفعّل الإشعارات.'
+                    : 'Open the app from your Home Screen and enable notifications.'}
                 </span>
               </li>
             </ol>
 
-            <div className="flex gap-2 pt-1">
+            <div className="ios-modal-actions">
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition-colors cursor-pointer"
+                className="ios-btn-primary"
               >
                 {isAr ? 'فهمت' : 'Got it'}
               </button>
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm transition-colors cursor-pointer"
+                className="ios-btn-secondary"
               >
                 {isAr ? 'عدم الإظهار' : "Don't show again"}
               </button>

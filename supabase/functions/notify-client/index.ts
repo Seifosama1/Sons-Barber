@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Supabase Edge Function: notify-client
 // Sends a Web Push notification to a client's registered devices.
 // Called after booking approved/rejected, queue turn, or any client notification insert.
@@ -97,6 +98,7 @@ async function sendWebPush(subscription: any, payload: string) {
       'Content-Type':     'application/octet-stream',
       'Content-Encoding': 'aes128gcm',
       'TTL':              '86400',
+      'Urgency':          'high',
     },
     body,
   })
@@ -143,15 +145,18 @@ async function encryptPayload(plaintext: string, p256dhB64: string, authB64: str
   const p256dh      = fromB64url(p256dhB64)
   const salt        = crypto.getRandomValues(new Uint8Array(16))
 
-  const ikm   = new Uint8Array(sharedBits)
-  const prk   = await hkdf(ikm,  auth,  info('auth',   new Uint8Array(0), new Uint8Array(0)), 32)
-  const cek   = await hkdf(prk,  salt,  info('aesgcm', localPubRaw,       p256dh),            16)
-  const nonce = await hkdf(prk,  salt,  info('nonce',  localPubRaw,       p256dh),            12)
+  const ecdhSecret = new Uint8Array(sharedBits)
+  const enc        = new TextEncoder()
+  const keyInfo    = cat(enc.encode('WebPush: info\0'), p256dh, localPubRaw)
+  const ikm        = await hkdf(ecdhSecret, auth, keyInfo, 32)
+  const cek        = await hkdf(ikm, salt, enc.encode('Content-Encoding: aes128gcm\0'), 16)
+  const nonce      = await hkdf(ikm, salt, enc.encode('Content-Encoding: nonce\0'), 12)
 
   const aesKey  = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt'])
-  const ptBytes = new TextEncoder().encode(plaintext)
-  const padded  = new Uint8Array(2 + ptBytes.length)
-  padded.set(ptBytes, 2)
+  const ptBytes = enc.encode(plaintext)
+  const padded  = new Uint8Array(ptBytes.length + 1)
+  padded.set(ptBytes, 0)
+  padded[ptBytes.length] = 0x02
 
   const ct = new Uint8Array(await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: nonce }, aesKey, padded
@@ -159,13 +164,6 @@ async function encryptPayload(plaintext: string, p256dhB64: string, authB64: str
   const rs = new Uint8Array(4)
   new DataView(rs.buffer).setUint32(0, 4096, false)
   return cat(salt, rs, new Uint8Array([65]), localPubRaw, ct)
-}
-
-function info(type: string, clientKey: Uint8Array, serverKey: Uint8Array) {
-  const t  = new TextEncoder().encode(`Content-Encoding: ${type}\0P-256\0`)
-  const l1 = new Uint8Array(2); new DataView(l1.buffer).setUint16(0, clientKey.length)
-  const l2 = new Uint8Array(2); new DataView(l2.buffer).setUint16(0, serverKey.length)
-  return cat(t, l1, clientKey, l2, serverKey)
 }
 
 async function hkdf(ikm: Uint8Array, salt: Uint8Array, inf: Uint8Array, len: number) {

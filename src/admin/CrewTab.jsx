@@ -3,27 +3,8 @@ import { supabase, supabaseAdmin } from '../lib/supabase'
 import { adminCreateUser, adminUpdatePassword, adminDeleteUser } from '../lib/adminApi'
 import { queueTurnText, ratingRequestText } from '../lib/notifText'
 import { useRealtime } from '../lib/useRealtime'
-import { serviceSelect, serviceUpdate } from '../lib/serviceDb'
+import { serviceInsert, serviceSelect, serviceUpdate } from '../lib/serviceDb'
 import { useConfirm } from '../context/ConfirmContext'
-
-const SERVICE_KEY = import.meta.env.VITE_SUPABASE_SERVICE_KEY
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
-
-// Service-role insert (bypasses RLS for sending notifications + writing transactions)
-async function serviceInsert(table, payload) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-    method: 'POST',
-    headers: {
-      'apikey': SERVICE_KEY,
-      'Authorization': `Bearer ${SERVICE_KEY}`,
-      'Content-Type': 'application/json',
-      'Prefer': 'return=representation',
-    },
-    body: JSON.stringify(payload),
-  })
-  const data = await res.json()
-  return { data: Array.isArray(data) ? data[0] : data, error: res.ok ? null : data }
-}
 
 export default function CrewTab() {
   const { askConfirm } = useConfirm()

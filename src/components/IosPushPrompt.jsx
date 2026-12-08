@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { isIosDevice, isStandaloneMode } from '../lib/deviceDetect'
+import { isIosDevice, isNativePlatform, isStandaloneMode } from '../lib/deviceDetect'
 import { registerBarberPush } from '../lib/usePushNotifications'
 import { useAuth } from '../context/AuthContext'
 import { useLang } from '../context/LanguageContext'
+import '../styles/iosPrompts.css'
 
 const DISMISS_KEY = 'ios_push_prompt_dismissed'
 
@@ -12,17 +13,23 @@ export default function IosPushPrompt() {
   const isAr = lang === 'ar'
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState('')
 
   useEffect(() => {
-    if (!user?.id) {
+    if (!user?.id || isNativePlatform()) {
       setVisible(false)
       return
     }
     const dismissed = localStorage.getItem(DISMISS_KEY) === '1'
-    const supportsNotification = typeof window !== 'undefined' && 'Notification' in window
+    const supportsPush =
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      'PushManager' in window &&
+      'serviceWorker' in navigator
+
     if (
       !dismissed &&
-      supportsNotification &&
+      supportsPush &&
       Notification.permission === 'default' &&
       isIosDevice() &&
       isStandaloneMode()
@@ -38,11 +45,27 @@ export default function IosPushPrompt() {
   async function handleEnable() {
     if (busy || !user?.id) return
     setBusy(true)
+    setFeedback('')
     try {
-      await registerBarberPush(user.id)
+      const res = await registerBarberPush(user.id)
+      if (res?.ok) {
+        setFeedback(isAr ? 'تم تفعيل الإشعارات بنجاح!' : 'Notifications enabled!')
+        setTimeout(() => setVisible(false), 1400)
+      } else if (res?.reason === 'permission_denied') {
+        setFeedback(
+          isAr
+            ? 'تم رفض الإذن — فعّلها من إعدادات iPhone > Sons Barber'
+            : 'Permission denied — enable in iPhone Settings > Sons Barber'
+        )
+      } else {
+        setFeedback(
+          isAr
+            ? 'تعذر تفعيل الإشعارات حالياً، حاول مرة أخرى.'
+            : 'Could not enable notifications right now.'
+        )
+      }
     } finally {
       setBusy(false)
-      setVisible(false)
     }
   }
 
@@ -52,18 +75,16 @@ export default function IosPushPrompt() {
   }
 
   return (
-    <div
-      dir={isAr ? 'rtl' : 'ltr'}
-      className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-zinc-900/95 text-white border border-amber-500/40 rounded-full px-4 py-2.5 shadow-xl backdrop-blur-md"
-    >
+    <div dir={isAr ? 'rtl' : 'ltr'} className="ios-pill">
       <button
         type="button"
         onClick={handleEnable}
         disabled={busy}
-        className="flex items-center gap-2 text-sm font-semibold text-amber-400 hover:text-amber-300 disabled:opacity-60 transition-colors cursor-pointer"
+        className="ios-pill-action"
       >
         <svg
-          className="w-4 h-4 shrink-0"
+          width="16"
+          height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -75,9 +96,11 @@ export default function IosPushPrompt() {
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
         <span>
-          {busy
-            ? (isAr ? 'جاري التفعيل...' : 'Enabling...')
-            : (isAr ? 'تفعيل الإشعارات' : 'Enable Notifications')}
+          {feedback
+            ? feedback
+            : busy
+              ? (isAr ? 'جاري التفعيل...' : 'Enabling...')
+              : (isAr ? 'تفعيل الإشعارات' : 'Enable Notifications')}
         </span>
       </button>
 
@@ -85,9 +108,9 @@ export default function IosPushPrompt() {
         type="button"
         onClick={handleDismiss}
         aria-label={isAr ? 'إغلاق' : 'Dismiss'}
-        className="text-zinc-400 hover:text-white p-0.5 rounded-full transition-colors cursor-pointer"
+        className="ios-pill-dismiss"
       >
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M18 6 6 18M6 6l12 12" />
         </svg>
       </button>

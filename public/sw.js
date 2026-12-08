@@ -1,5 +1,5 @@
-const CACHE_NAME = 'sons-barber-static-v4';
-const DATA_CACHE_NAME = 'sons-barber-data-v4';
+const CACHE_NAME = 'sons-barber-static-v5';
+const DATA_CACHE_NAME = 'sons-barber-data-v5';
 console.log('[SW] Loaded version:', CACHE_NAME);
 
 // Only cache immutable media and offline fallback assets
@@ -109,23 +109,24 @@ self.addEventListener('fetch', (event) => {
 
 // 5. Web Push: display system notification in background / killed state
 self.addEventListener('push', (event) => {
-  if (!event.data) return;
   let data = {};
-  try {
-    data = event.data.json();
-  } catch {
-    data = { title: 'Sons Barber', body: event.data.text() };
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch {
+      data = { title: 'Sons Barber', body: event.data.text() };
+    }
   }
 
   const title = data.title || 'Sons Barber';
   const options = {
-    body: data.body || '',
+    body: data.body || 'لديك إشعار جديد',
     icon: data.icon || '/app-icon-gold.png',
     badge: data.badge || '/app-icon-gold.png',
     tag: data.tag || 'sons-barber',
     vibrate: [200, 100, 200],
     data: data.data || {},
-    actions: data.actions || [],
+    actions: Array.isArray(data.actions) ? data.actions : [],
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
