@@ -408,12 +408,12 @@ export default function ClientHome({ user, onNavigateTab }) {
       {services.length > 0 && (
         <section>
           <div className="ch-sec-hdr">
+            <h3>{lang === 'ar' ? 'الخدمات والعروض' : 'Services and Offers'}</h3>
             <small>
               {specialOffersCount > 0
-                ? (lang === 'ar' ? `${specialOffersCount} عروض خاصة` : `${specialOffersCount} special offers`)
+                ? (lang === 'ar' ? `خصومات (${specialOffersCount})` : `discounts (${specialOffersCount})`)
                 : (lang === 'ar' ? 'الخدمات المتاحة' : 'Available services')}
             </small>
-            <h3>{lang === 'ar' ? 'الخدمات والعروض' : 'Services and Offers'}</h3>
           </div>
 
           <div
@@ -535,7 +535,9 @@ export default function ClientHome({ user, onNavigateTab }) {
                     <span className="ch-barbers-modal-name">{barber.name}</span>
                     <span style={{ fontSize: '0.75rem', color: statusColor }}>{statusText}</span>
                   </div>
-                  <ChevronLeftIcon />
+                  <span style={{ display: 'inline-flex', transform: lang === 'ar' ? 'none' : 'scaleX(-1)' }}>
+                    <ChevronLeftIcon />
+                  </span>
                 </div>
               )
             })}

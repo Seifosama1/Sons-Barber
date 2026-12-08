@@ -395,6 +395,7 @@
   border-color: #2e2a22;
   background: #121212;
   box-shadow: 0 0 10px rgba(201, 168, 76, 0.05);
+  padding-top: 28px;
 }
 .ch-svc-flag {
   position: absolute;
