@@ -133,7 +133,7 @@ export default function ClientHome({ user, onNavigateTab }) {
       setLoading(false)
     })
     return () => clearTimeout(refetchTimer.current)
-  }, [])
+  }, [user?.id])
 
   // Live Realtime Subscriptions
   useRealtime('shop_settings', {}, (payload) => {
@@ -215,21 +215,24 @@ export default function ClientHome({ user, onNavigateTab }) {
   }, [nextAppt])
 
   async function fetchRecentSessions() {
+    if (!user?.id) return
     // 1. Fetch appointments
-    const { data: appts } = await supabase
+    const { data: appts, error: apptsErr } = await supabase
       .from('appointments')
       .select('id, scheduled_at, created_at, status, barber:barber_id(id, name), services(name, price, discount_pct)')
       .eq('client_id', user.id)
       .order('created_at', { ascending: false })
       .limit(10)
+    if (apptsErr) console.error('[ClientHome] appointments fetch error:', apptsErr)
 
     // 2. Fetch transactions
-    const { data: txns } = await supabase
+    const { data: txns, error: txnsErr } = await supabase
       .from('transactions')
       .select('id, barber_id, service_name, price_charged, original_price, discount_pct, created_at, barber:barber_id(name)')
       .eq('client_id', user.id)
       .order('created_at', { ascending: false })
       .limit(10)
+    if (txnsErr) console.error('[ClientHome] transactions fetch error:', txnsErr)
 
     // 3. Match transactions to appointments
     const usedTxnIds = new Set()
