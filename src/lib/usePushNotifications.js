@@ -18,7 +18,7 @@ export async function registerBarberPush(userId) {
     console.info('[push] VITE_VAPID_PUBLIC_KEY not set — skipping push registration')
     return { ok: false, reason: 'no_vapid_key' }
   }
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
     return { ok: false, reason: 'not_supported' }
   }
 
