@@ -16,6 +16,7 @@ export default function BarberPage() {
   const { user, logout } = useAuth()
   const { t } = useLang()
   const [tab, setTab] = useState('home') // 'home' | 'schedule' | 'queue' | 'profile' | 'settings'
+  const [visitedTabs, setVisitedTabs] = useState(() => ({ home: true }))
   const [waitingCount, setWaitingCount] = useState(0)
   const [hasNewAppt, setHasNewAppt] = useState(false)
   const [actionParams, setActionParams] = useState({})
@@ -77,8 +78,13 @@ export default function BarberPage() {
     setWaitingCount(count || 0)
   }
 
+  function switchTab(nextTab) {
+    setTab(nextTab)
+    setVisitedTabs(prev => (prev[nextTab] ? prev : { ...prev, [nextTab]: true }))
+  }
+
   function handleNavigate(targetTab, params = {}) {
-    setTab(targetTab)
+    switchTab(targetTab)
     if (params) setActionParams(params)
   }
 
@@ -90,7 +96,7 @@ export default function BarberPage() {
       <header className="barber-topbar">
         <div
           className="barber-topbar-avatar"
-          onClick={() => setTab('profile')}
+          onClick={() => switchTab('profile')}
           title={t('barberProfileTab')}
           style={{ justifySelf: 'start' }}
         >
@@ -111,7 +117,7 @@ export default function BarberPage() {
           <span className="barber-brand-text">Sons Barber</span>
         </div>
         <button
-          onClick={() => setTab('settings')}
+          onClick={() => switchTab('settings')}
           title={t('settingsTitle')}
           style={{
             justifySelf: 'end',
@@ -125,7 +131,7 @@ export default function BarberPage() {
             justifyContent: 'center',
             cursor: 'pointer',
             color: tab === 'settings' ? 'var(--gold, #c9a84c)' : '#888',
-            transition: 'all 0.2s',
+            transition: 'color 0.2s',
           }}
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -137,36 +143,44 @@ export default function BarberPage() {
 
       {/* Main Page Content */}
       <main className="barber-content">
-        {tab === 'home' && (
-          <BarberHomeTab
-            user={user}
-            onNavigateTab={handleNavigate}
-          />
+        {visitedTabs.home && (
+          <div style={{ display: tab === 'home' ? 'block' : 'none' }}>
+            <BarberHomeTab
+              user={user}
+              onNavigateTab={handleNavigate}
+            />
+          </div>
         )}
-        {tab === 'schedule' && (
-          <BarberScheduleTab
-            user={user}
-          />
+        {visitedTabs.schedule && (
+          <div style={{ display: tab === 'schedule' ? 'block' : 'none' }}>
+            <BarberScheduleTab
+              user={user}
+            />
+          </div>
         )}
-        {tab === 'queue' && (
-          <BarberQueueTab
-            user={user}
-            initialOpenAdd={actionParams.openAdd}
-            onResetInitialOpenAdd={() => setActionParams(prev => ({ ...prev, openAdd: false }))}
-          />
+        {visitedTabs.queue && (
+          <div style={{ display: tab === 'queue' ? 'block' : 'none' }}>
+            <BarberQueueTab
+              user={user}
+              initialOpenAdd={actionParams.openAdd}
+              onResetInitialOpenAdd={() => setActionParams(prev => ({ ...prev, openAdd: false }))}
+            />
+          </div>
         )}
-        {tab === 'profile' && (
-          <BarberProfileTab
-            user={user}
-            initialOpenAddPost={actionParams.openAddPost}
-            onResetInitialOpenAddPost={() => setActionParams(prev => ({ ...prev, openAddPost: false }))}
-            onOpenSettings={() => setTab('settings')}
-          />
+        {visitedTabs.profile && (
+          <div style={{ display: tab === 'profile' ? 'block' : 'none' }}>
+            <BarberProfileTab
+              user={user}
+              initialOpenAddPost={actionParams.openAddPost}
+              onResetInitialOpenAddPost={() => setActionParams(prev => ({ ...prev, openAddPost: false }))}
+              onOpenSettings={() => switchTab('settings')}
+            />
+          </div>
         )}
         {tab === 'settings' && (
           <BarberSettings
             user={user}
-            onBack={() => setTab('profile')}
+            onBack={() => switchTab('profile')}
           />
         )}
       </main>
@@ -176,7 +190,7 @@ export default function BarberPage() {
         <div className="nav-items">
           <button
             className={`nav-item ${tab === 'home' ? 'active' : ''}`}
-            onClick={() => setTab('home')}
+            onClick={() => switchTab('home')}
           >
             <HomeIcon />
             <span>{t('barberHomeTab')}</span>
@@ -184,7 +198,7 @@ export default function BarberPage() {
 
           <button
             className={`nav-item ${tab === 'queue' ? 'active' : ''}`}
-            onClick={() => setTab('queue')}
+            onClick={() => switchTab('queue')}
           >
             <QueueIcon />
             <span>{t('barberQueueTab')}</span>
@@ -194,7 +208,7 @@ export default function BarberPage() {
           <button
             className={`nav-item ${tab === 'schedule' ? 'active' : ''}`}
             onClick={() => {
-              setTab('schedule')
+              switchTab('schedule')
               setHasNewAppt(false)
               localStorage.setItem(`barber_last_seen_appts_${user?.id}`, new Date().toISOString())
             }}
@@ -206,7 +220,7 @@ export default function BarberPage() {
 
           <button
             className={`nav-item ${tab === 'profile' || tab === 'settings' ? 'active' : ''}`}
-            onClick={() => setTab('profile')}
+            onClick={() => switchTab('profile')}
           >
             <PersonIcon />
             <span>{t('barberProfileTab')}</span>

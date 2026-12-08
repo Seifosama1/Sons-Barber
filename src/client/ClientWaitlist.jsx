@@ -36,46 +36,48 @@ export default function ClientWaitlist({ user }) {
     if (!barberData) return
     setBarbers(barberData)
 
-    const map = {}
-    await Promise.all(barberData.map(async b => {
-      // Fetch waiting entries ordered by joined_at to determine queue position
-      const { data: waitingEntries } = await supabase
+    const [{ data: allWaiting }, { data: myEntries }] = await Promise.all([
+      supabase
         .from('waitlist')
-        .select('id, client_id, joined_at')
-        .eq('barber_id', b.id)
+        .select('id, barber_id, client_id, joined_at')
         .eq('status', 'waiting')
-        .order('joined_at', { ascending: true })
-
-      const waitingCount = waitingEntries?.length || 0
-
-      // Check if THIS user is already in queue (waiting OR in_service)
-      const { data: myEntry } = await supabase
+        .order('joined_at', { ascending: true }),
+      supabase
         .from('waitlist')
-        .select('id, status, joined_at')
-        .eq('barber_id', b.id)
+        .select('id, barber_id, status, joined_at')
         .eq('client_id', user.id)
         .in('status', ['waiting', 'in_service'])
-        .order('joined_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
+        .order('joined_at', { ascending: false }),
+    ])
 
-      // Calculate my position in the waiting list (0-indexed)
+    const waitingByBarber = {}
+    for (const entry of allWaiting || []) {
+      if (!waitingByBarber[entry.barber_id]) waitingByBarber[entry.barber_id] = []
+      waitingByBarber[entry.barber_id].push(entry)
+    }
+
+    const myEntryByBarber = {}
+    for (const entry of myEntries || []) {
+      if (!myEntryByBarber[entry.barber_id]) myEntryByBarber[entry.barber_id] = entry
+    }
+
+    const map = {}
+    for (const b of barberData) {
+      const waitingEntries = waitingByBarber[b.id] || []
+      const myEntry = myEntryByBarber[b.id] || null
       let myQueueIndex = -1
-      if (myEntry?.status === 'waiting' && waitingEntries) {
+      if (myEntry?.status === 'waiting') {
         myQueueIndex = waitingEntries.findIndex(e => e.id === myEntry.id || e.client_id === user.id)
       }
 
-      // Check barber privacy setting from DB
-      const hideQueue = b.hide_queue_count === true
-
       map[b.id] = {
-        waiting:      waitingCount,
+        waiting:      waitingEntries.length,
         onSeat:       !!b.on_seat_client_id,
-        myEntry:      myEntry || null,
-        myQueueIndex: myQueueIndex,
-        hideQueue:    hideQueue,
+        myEntry,
+        myQueueIndex,
+        hideQueue:    b.hide_queue_count === true,
       }
-    }))
+    }
 
     mapRef.current = map
     setWaitlistMap(map)

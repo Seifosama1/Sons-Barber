@@ -95,7 +95,7 @@ function BarberCard({ barber, t, onClick }) {
           </span>
         </div>
       </div>
-      <div className="cb-arrow">←</div>
+      <div className="cb-arrow">{document.documentElement.dir === 'rtl' ? '←' : '→'}</div>
     </div>
   )
 }

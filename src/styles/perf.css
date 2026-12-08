@@ -20,11 +20,19 @@
 
 /* Force GPU compositing layer on fixed/animated elements */
 .client-nav,
+.client-header,
 .barber-nav,
 .admin-nav {
   will-change: transform;
   transform: translateZ(0);
   backface-visibility: hidden;
+}
+
+/* Skip layout/paint for offscreen list items */
+.notif-item,
+.bh-rating-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
 }
 
 /* Touch scroll feel & overscroll containment */
@@ -34,9 +42,9 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* Async image decode — doesn't block main thread */
-img {
-  decoding: async;
+/* Isolate layout/style recalculations per tab panel */
+.barber-content > div {
+  contain: layout style;
 }
 
 /* Honor user's system "reduce motion" preference */

@@ -29,7 +29,7 @@ function isValid(digits) {
   return digits.length === 11 && /^01[0125]/.test(digits)
 }
 
-export default function PhoneInput({ value, onChange }) {
+export default function PhoneInput({ value, onChange, hasError = false }) {
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
 
@@ -46,7 +46,7 @@ export default function PhoneInput({ value, onChange }) {
   }
 
   return (
-    <div className={`phone-field ${focused ? 'focused' : ''} ${valid ? 'valid' : ''} ${invalid ? 'invalid' : ''}`}>
+    <div className={`phone-field ${focused ? 'focused' : ''} ${valid && !hasError ? 'valid' : ''} ${invalid || hasError ? 'invalid' : ''}`}>
       {/* Country prefix badge */}
       <div className="phone-prefix">
         <span className="flag">🇪🇬</span>

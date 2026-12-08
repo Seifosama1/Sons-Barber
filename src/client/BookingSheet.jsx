@@ -150,7 +150,6 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber })
 
     setSaving(true); setError('')
 
-    const ext = receipt.name.split('.').pop()
     const webpBlob = await toWebP(receipt)
     const path = `${user.id}/${Date.now()}.webp`
     const { error: uploadErr } = await supabase.storage

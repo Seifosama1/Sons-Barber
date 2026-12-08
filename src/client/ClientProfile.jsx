@@ -389,8 +389,34 @@ export default function ClientProfile({ user, onOpenSettings }) {
             {avatarUrl ? <img src={avatarUrl} alt={user?.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span>{initial}</span>}
           </div>
           <div style={{ display: 'flex', gap: '0.75rem' }} onClick={e => e.stopPropagation()}>
-            <button className="bp-modal-btn edit" onClick={() => { setShowAvatarModal(false); avatarFileRef.current?.click() }}>تغيير الصورة</button>
-            {avatarUrl && <button className="bp-modal-btn delete" onClick={handleDeleteAvatar}>حذف الصورة</button>}
+            <button
+              className="bp-modal-btn edit"
+              onClick={() => { setShowAvatarModal(false); avatarFileRef.current?.click() }}
+              aria-label="Edit profile picture"
+              title="Edit profile picture"
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, padding: 0, borderRadius: '50%' }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+              </svg>
+            </button>
+            {avatarUrl && (
+              <button
+                className="bp-modal-btn delete"
+                onClick={handleDeleteAvatar}
+                aria-label="Delete profile picture"
+                title="Delete profile picture"
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, padding: 0, borderRadius: '50%' }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                  <line x1="10" y1="11" x2="10" y2="17" />
+                  <line x1="14" y1="11" x2="14" y2="17" />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
       )}

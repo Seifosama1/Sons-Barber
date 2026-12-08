@@ -14,7 +14,6 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
   const [chairEntry, setChairEntry] = useState(null)
   const [pendingPayment, setPendingPayment] = useState(null)
   const pendingPaymentRef = useRef(null) // Sync ref so fetchQueue always reads current value
-  const [elapsedSec, setElapsedSec] = useState(0)
   const [loading, setLoading] = useState(true)
   const isFinishingRef = useRef(false) // Guard against double-finish
 
@@ -51,30 +50,6 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
   useRealtime('waitlist', {}, () => {
     fetchQueue()
   })
-
-  // Live timer for chair
-  useEffect(() => {
-    if (!chairEntry) {
-      setElapsedSec(0)
-      return
-    }
-    const storageKey = `chair_start_${user.id}_${chairEntry.id}`
-    let startTime = parseInt(localStorage.getItem(storageKey) || '0', 10)
-    if (!startTime || isNaN(startTime)) {
-      startTime = Date.now()
-      localStorage.setItem(storageKey, startTime.toString())
-    }
-
-    const updateTimer = () => {
-      const now = Date.now()
-      const diff = Math.max(0, Math.floor((now - startTime) / 1000))
-      setElapsedSec(diff)
-    }
-
-    updateTimer()
-    const interval = setInterval(updateTimer, 1000)
-    return () => clearInterval(interval)
-  }, [chairEntry?.id, user.id])
 
   async function fetchQueue() {
     setLoading(true)
@@ -408,7 +383,7 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
               </div>
             </div>
             <div className="lq-timer-display" dir="ltr">
-              {formatTimer(elapsedSec)}
+              <ChairTimer chairId={chairEntry.id} userId={user.id} formatTimer={formatTimer} />
             </div>
           </div>
         ) : (
@@ -687,4 +662,30 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
       )}
     </div>
   )
+}
+
+
+function ChairTimer({ chairId, userId, formatTimer }) {
+  const [elapsedSec, setElapsedSec] = useState(0)
+
+  useEffect(() => {
+    const storageKey = `chair_start_${userId}_${chairId}`
+    let startTime = parseInt(localStorage.getItem(storageKey) || '0', 10)
+    if (!startTime || isNaN(startTime)) {
+      startTime = Date.now()
+      localStorage.setItem(storageKey, startTime.toString())
+    }
+
+    const updateTimer = () => {
+      const now = Date.now()
+      const diff = Math.max(0, Math.floor((now - startTime) / 1000))
+      setElapsedSec(diff)
+    }
+
+    updateTimer()
+    const interval = setInterval(updateTimer, 1000)
+    return () => clearInterval(interval)
+  }, [chairId, userId])
+
+  return <>{formatTimer(elapsedSec)}</>
 }

@@ -7,7 +7,7 @@ const LanguageContext = createContext(null)
 export function LanguageProvider({ children }) {
   // Read from localStorage first (works before login too)
   const [lang, setLangState] = useState(
-    () => localStorage.getItem('lang') || 'ar'
+    () => localStorage.getItem('lang') || 'en'
   )
 
   // Apply direction to <html> whenever lang changes

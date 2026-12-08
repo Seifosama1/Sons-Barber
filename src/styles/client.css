@@ -2767,30 +2767,37 @@
 }
 .ch-next-appt-actions {
   display: flex;
-  gap: 24px;
+  justify-content: space-between;
+  gap: 16px;
   margin-top: 16px;
 }
-.ch-next-appt-reschedule {
-  background: none;
-  border: none;
-  color: #a3a3a3;
-  font-size: 14px;
+.ch-next-appt-reschedule,
+.ch-next-appt-cancel {
+  background: transparent;
+  border-radius: 999px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  padding: 0;
+  padding: 6px 16px;
   font-family: inherit;
   touch-action: manipulation;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ch-next-appt-reschedule {
+  border: 1px solid rgba(201, 168, 76, 0.55);
+  color: var(--gold, #c9a84c);
 }
 .ch-next-appt-cancel {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-  font-family: inherit;
-  touch-action: manipulation;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #ef4444;
+}
+.ch-next-appt-reschedule:hover {
+  background: rgba(201, 168, 76, 0.12);
+  border-color: var(--gold, #c9a84c);
+}
+.ch-next-appt-cancel:hover {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: #ef4444;
 }
 .ch-next-appt-empty {
   display: flex;

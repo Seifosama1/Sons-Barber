@@ -6,11 +6,11 @@ import { useRealtime } from '../lib/useRealtime'
 import { requestNotificationPermission, showNativeNotification } from '../lib/nativeNotification'
 import { registerBarberPush } from '../lib/usePushNotifications'
 import ClientHome from '../client/ClientHome'
-const ClientWaitlist = lazy(() => import('../client/ClientWaitlist'))
-const ClientBarbers = lazy(() => import('../client/ClientBarbers'))
-const ClientProfile = lazy(() => import('../client/ClientProfile'))
-const ClientNotifications = lazy(() => import('../client/ClientNotifications'))
-const ClientSettings = lazy(() => import('../client/ClientSettings'))
+import ClientWaitlist from '../client/ClientWaitlist'
+import ClientBarbers from '../client/ClientBarbers'
+import ClientProfile from '../client/ClientProfile'
+import ClientNotifications from '../client/ClientNotifications'
+import ClientSettings from '../client/ClientSettings'
 import '../styles/client.css'
 
 export default function ClientPage() {
