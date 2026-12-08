@@ -11,15 +11,17 @@ import BarberQueueTab from '../barber/BarberQueueTab'
 import BarberProfileTab from '../barber/BarberProfileTab'
 import BarberSettings from '../barber/BarberSettings'
 import '../styles/barber.css'
+import { useHideOnScroll } from '../hooks/useHideOnScroll'
 
 export default function BarberPage() {
   const { user, logout } = useAuth()
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [tab, setTab] = useState('home') // 'home' | 'schedule' | 'queue' | 'profile' | 'settings'
   const [visitedTabs, setVisitedTabs] = useState(() => ({ home: true }))
   const [waitingCount, setWaitingCount] = useState(0)
   const [hasNewAppt, setHasNewAppt] = useState(false)
   const [actionParams, setActionParams] = useState({})
+  const hideTopbar = useHideOnScroll()
 
   useEffect(() => {
     if (!user?.id) return
@@ -91,9 +93,9 @@ export default function BarberPage() {
   const initial = user?.name ? user.name.trim()[0].toUpperCase() : 'B'
 
   return (
-    <div className="barber-shell">
+    <div className="barber-shell" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       {/* Top Bar */}
-      <header className="barber-topbar">
+      <header className={`barber-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
         <div
           className="barber-topbar-avatar"
           onClick={() => switchTab('profile')}

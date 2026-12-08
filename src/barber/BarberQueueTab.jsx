@@ -94,8 +94,15 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
     // 3. If phone exists
     if (entry?.walk_in_phone) return `عميل (${entry.walk_in_phone.slice(-4)})`
     // 4. Fallback based on client_id
-    return entry?.client_id ? 'عميل بالتطبيق' : (entry?.walk_in_name || 'عميل بدون تطبيق')
+    return entry?.client_id ? 'عميل بالتطبيق' : 'Walk-in Client'
   }
+
+  const WalkInAvatar = () => (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true" style={{ display: 'block' }}>
+      <circle cx="12" cy="8.5" r="4" fill="#9ca3af" />
+      <path d="M4.5 20.5c0-3.6 3.35-6.5 7.5-6.5s7.5 2.9 7.5 6.5" fill="#9ca3af" />
+    </svg>
+  )
 
   const displayAvatar = (entry) =>
     entry?.profiles?.avatar_url || null
@@ -349,22 +356,21 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
       <div className="bq-slot-card">
         <div className="bq-slot-hdr">
           <div className="bq-slot-title">
-            <span className="bq-slot-num">1</span>
             <span>{t('barberOnChairSlot')}</span>
           </div>
-          <span className="bq-slot-badge">{chairEntry ? 1 : 0}</span>
+          <span className="bq-slot-badge bq-slot-badge--lg">{chairEntry ? 1 : 0}</span>
         </div>
 
         {chairEntry ? (
           <div className="lq-cust-card chair-highlight" style={{ margin: '0.4rem 0' }}>
             <div className="lq-cust-left">
-              <div className="lq-cust-avatar-sm" style={{ overflow: 'hidden' }}>
+              <div className="lq-cust-avatar-sm" style={{ overflow: 'hidden', ...(!displayAvatar(chairEntry) && !isAppClient(chairEntry) ? { backgroundColor: '#3a3d42' } : {}) }}>
                 {displayAvatar(chairEntry) ? (
                   <img src={displayAvatar(chairEntry)} alt={displayName(chairEntry)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : isAppClient(chairEntry) ? (
                   displayName(chairEntry)[0]
                 ) : (
-                  'ح'
+                  <WalkInAvatar />
                 )}
               </div>
               <div className="lq-cust-meta">
@@ -398,13 +404,12 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
       </div>
 
       {/* Slot 2: Waiting Queue */}
-      <div className="bq-slot-card">
+      <div className="bq-slot-card bq-slot-card--waiting">
         <div className="bq-slot-hdr">
           <div className="bq-slot-title">
-            <span className="bq-slot-num">2</span>
             <span>{t('barberWaitingSlot')}</span>
           </div>
-          <span className="bq-slot-badge">{queue.length}</span>
+          <span className="bq-slot-badge bq-slot-badge--lg">{queue.length}</span>
         </div>
 
         {loading ? (
@@ -446,7 +451,7 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
 
                   {/* Swipable Card */}
                   <div
-                    className={`lq-cust-card ${offset > 0 ? 'is-swiping' : ''} ${isOverThreshold ? 'card-delete-alert' : ''}`}
+                    className={`lq-cust-card lq-cust-card--waiting ${offset > 0 ? 'is-swiping' : ''} ${isOverThreshold ? 'card-delete-alert' : ''}`}
                     style={{
                       transform: `translateX(${offset}px)`,
                       transition: offset === 0 ? 'transform 0.35s cubic-bezier(0.25, 1, 0.5, 1)' : 'transform 0.05s ease-out',
@@ -457,8 +462,18 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
                     onPointerUp={() => handlePointerUp(entry.id)}
                     onPointerCancel={() => handlePointerUp(entry.id)}
                   >
-                    <div className="lq-cust-left">
-                      {/* Drag Handle Icon */}
+                    {/* Row 1: Avatar + Client Name + Drag Handle */}
+                    <div className="lq-card-row-1">
+                      <div className="lq-cust-avatar-sm" style={!displayAvatar(entry) && !isApp ? { backgroundColor: '#3a3d42' } : undefined}>
+                        {displayAvatar(entry) ? (
+                          <img src={displayAvatar(entry)} alt={displayName(entry)} />
+                        ) : isApp ? (
+                          displayName(entry)[0] || 'ع'
+                        ) : (
+                          <WalkInAvatar />
+                        )}
+                      </div>
+                      <div className="lq-cust-name">{displayName(entry)}</div>
                       <div
                         className="lq-drag-handle"
                         draggable
@@ -484,46 +499,45 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
                           <circle cx="16" cy="19" r="1.8" />
                         </svg>
                       </div>
-
-                      <div className="lq-cust-avatar-sm" style={{ overflow: 'hidden' }}>
-                        {displayAvatar(entry) ? (
-                          <img src={displayAvatar(entry)} alt={displayName(entry)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : isApp ? (
-                          displayName(entry)[0] || 'ع'
-                        ) : (
-                          'ح'
-                        )}
-                      </div>
-                      <div className="lq-cust-meta">
-                        <div className="lq-cust-name">{displayName(entry)}</div>
-                        <div style={{ margin: '3px 0', display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                          <span className="lq-tag waiting">#{idx + 1}</span>
-                          {isApp && !entry.added_by_admin && (
-                            <span className="lq-tag coming">{t('barberOnWayTag')}</span>
-                          )}
-                        </div>
-                        <div className="lq-cust-sub">
-                          <span className="lq-sub-badge">
-                            {entry.added_by_admin ? t('barberAddedByAdminTag') : (isApp ? t('barberAppClient') : t('barberWalkInClient'))}
-                          </span>
-                          {phone && (
-                            <> · <span className="lq-phone-ltr" dir="ltr">{phone}</span></>
-                          )}
-                        </div>
-                      </div>
                     </div>
 
-                    <div className="lq-cust-actions" onPointerDown={(e) => e.stopPropagation()}>
-                      {!chairEntry && idx === 0 && (
-                        <button className="lq-btn-gold-sm" onClick={() => startSession(entry)}>
-                          {t('barberStartBtn')}
-                        </button>
+                    {/* Row 2: Queue # + Status Badge + Source + Phone */}
+                    <div className="lq-card-row-2">
+                      <span className="lq-tag waiting">#{idx + 1}</span>
+                      {isApp && !entry.added_by_admin && (
+                        <span className="lq-tag coming">{t('barberOnWayTag')}</span>
                       )}
+                      <span className="lq-sub-badge">
+                        · {entry.added_by_admin ? t('barberAddedByAdminTag') : (isApp ? t('barberAppClient') : t('barberWalkInClient'))}
+                      </span>
+                      {phone && (
+                        <span className="lq-phone-ltr" dir="ltr">{phone}</span>
+                      )}
+                    </div>
+
+                    {/* Row 3: Call + Bell + Start */}
+                    {(isApp || (!chairEntry && idx === 0)) && (
+                    <div className="lq-card-row-3" onPointerDown={(e) => e.stopPropagation()}>
+                      {isApp && (phone ? (
+                        <a className="lq-btn-call" href={`tel:${phone}`}>
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                          </svg>
+                          <span>Call</span>
+                        </a>
+                      ) : (
+                        <button className="lq-btn-call" type="button" disabled>
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                          </svg>
+                          <span>Call</span>
+                        </button>
+                      ))}
 
                       {/* Bell Notification Button */}
                       {isApp && (
                         <button
-                          className={`lq-btn-icon-bell ${notifSent === entry.id ? 'sent' : ''}`}
+                          className={`lq-btn-icon-bell lq-btn-icon-bell--44 ${notifSent === entry.id ? 'sent' : ''}`}
                           title={t('barberNotifyClientHint')}
                           onClick={() => sendQueueNotification(entry, idx)}
                         >
@@ -532,7 +546,17 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
                           </svg>
                         </button>
                       )}
+
+                      {!chairEntry && idx === 0 && (
+                        <button className="lq-btn-gold-sm lq-btn-start-flex" onClick={() => startSession(entry)}>
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><line x1="20" y1="4" x2="8.12" y2="15.88" /><line x1="14.47" y1="14.48" x2="20" y2="20" /><line x1="8.12" y1="8.12" x2="12" y2="12" />
+                          </svg>
+                          <span>{t('barberStartBtn')}</span>
+                        </button>
+                      )}
                     </div>
+                    )}
                   </div>
                 </div>
               )
@@ -549,22 +573,21 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
       <div className="bq-slot-card">
         <div className="bq-slot-hdr">
           <div className="bq-slot-title">
-            <span className="bq-slot-num">3</span>
             <span>{t('barberPayingSlot')}</span>
           </div>
-          <span className="bq-slot-badge">{pendingPayment ? 1 : 0}</span>
+          <span className="bq-slot-badge bq-slot-badge--lg">{pendingPayment ? 1 : 0}</span>
         </div>
 
         {pendingPayment ? (
           <div className="lq-cust-card pay-highlight" style={{ margin: '0.4rem 0' }}>
             <div className="lq-cust-left">
-              <div className="lq-cust-avatar-sm" style={{ overflow: 'hidden' }}>
+              <div className="lq-cust-avatar-sm" style={{ overflow: 'hidden', ...(!displayAvatar(pendingPayment) && !isAppClient(pendingPayment) ? { backgroundColor: '#3a3d42' } : {}) }}>
                 {displayAvatar(pendingPayment) ? (
                   <img src={displayAvatar(pendingPayment)} alt={displayName(pendingPayment)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : isAppClient(pendingPayment) ? (
                   displayName(pendingPayment)[0]
                 ) : (
-                  'ح'
+                  <WalkInAvatar />
                 )}
               </div>
               <div className="lq-cust-meta">

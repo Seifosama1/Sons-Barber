@@ -108,6 +108,44 @@ input, textarea, select { font-size: max(16px, 1rem); }
 /* Prevent text overflow everywhere by default */
 * { word-break: break-word; }
 
+/* Global fixed top navbar for admin, barber, and client apps */
+.admin-topbar,
+.barber-topbar,
+.client-topbar {
+  position: fixed !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 50;
+  transition: transform 0.25s ease;
+}
+
+.topbar--hidden {
+  transform: translateY(-100%) !important;
+}
+
+.admin-main {
+  padding-top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+}
+
+.barber-shell,
+.client-content {
+  padding-top: calc(72px + env(safe-area-inset-top, 0px)) !important;
+}
+
+/* Global pure dark background (no golden tint) for admin, barber, and client apps */
+html,
+body,
+#root,
+.admin-shell,
+.barber-shell,
+.client-shell {
+  --bg: #0f0f0f;
+  background-color: #0f0f0f !important;
+  background-image: none !important;
+}
+
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: #0d0d0d; }
 ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }

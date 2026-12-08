@@ -9,7 +9,6 @@
   font-family: 'Cairo', 'Inter', sans-serif;
   display: flex;
   flex-direction: column;
-  direction: rtl;
   padding-bottom: 74px; /* Space for bottom nav */
   position: relative;
 }
@@ -732,6 +731,29 @@
   border: 1px solid #202020;
   padding: 2px 8px;
   border-radius: 12px;
+}
+
+.bq-slot-card--waiting {
+  width: 100%;
+  background: #0e0e0e;
+  border-color: #2a2a2a;
+}
+
+.bq-slot-badge--lg {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  border-radius: 10px;
+  background: #141414;
+  border: 1px solid #2a2a2a;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .bq-cashier-done-btn {
@@ -1665,6 +1687,140 @@
 .lq-btn-icon-bell svg { width: 18px; height: 18px; }
 .lq-btn-icon-bell.sent { background: #1a2a1a; border-color: #2ecc71; color: #2ecc71; }
 .lq-btn-icon-bell:hover { background: #1c1c1c; }
+
+/* Waiting List 3-Row Responsive Card */
+.lq-cust-card--waiting {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  gap: 8px;
+  background: #111111;
+  border: 1px solid #2a2a2a;
+  min-width: 0;
+}
+
+.lq-cust-card--waiting .lq-cust-avatar-sm {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border: none;
+  background: #1c1c1c;
+  color: #e5e5e5;
+}
+
+.lq-cust-card--waiting .lq-cust-name {
+  flex: 1;
+  min-width: 0;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lq-cust-card--waiting .lq-drag-handle {
+  flex-shrink: 0;
+  min-width: 28px;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #888888;
+}
+
+.lq-card-row-1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+.lq-card-row-2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 12px;
+  min-width: 0;
+  width: 100%;
+}
+
+.lq-card-row-2 .lq-tag {
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.lq-card-row-2 .lq-sub-badge {
+  color: #9e9e9e;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lq-card-row-2 .lq-phone-ltr {
+  color: #9e9e9e;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-card-row-3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.lq-btn-call {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.lq-btn-call:hover:not(:disabled) {
+  background: #252525;
+}
+
+.lq-btn-call:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lq-btn-icon-bell--44 {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ffffff;
+}
+
+.lq-btn-start-flex {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  gap: 6px;
+  white-space: nowrap;
+}
 
 /* Empty box */
 .lq-empty-box {

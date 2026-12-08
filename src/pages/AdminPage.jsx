@@ -10,6 +10,7 @@ import CrewTab from '../admin/CrewTab'
 import ClientsTab from '../admin/ClientsTab'
 import StatsTab from '../admin/StatsTab'
 import '../styles/admin.css'
+import { useHideOnScroll } from '../hooks/useHideOnScroll'
 
 const TABS = [
   { id: 'dash',    label: 'الرئيسية', icon: HomeIcon },
@@ -23,6 +24,7 @@ export default function AdminPage() {
   const { askConfirm } = useConfirm()
   const [tab, setTab] = useState('dash')
   const [waitingCount, setWaitingCount] = useState(0)
+  const hideTopbar = useHideOnScroll()
   const [pendingBookingsCount, setPendingBookingsCount] = useState(0)
 
   const initial = user?.name ? user.name.trim()[0].toUpperCase() : 'A'
@@ -94,7 +96,7 @@ export default function AdminPage() {
   return (
     <div className="admin-shell">
       {/* Top bar */}
-      <header className="admin-topbar">
+      <header className={`admin-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
         <div className="topbar-brand">
           <div className="topbar-logo"><ScissorsIcon /></div>
           <span className="topbar-name">Sons Barber</span>

@@ -209,8 +209,8 @@ export default function ClientProfile({ user, onOpenSettings }) {
 
   return (
     <div className="cp-page">
-      <div className="cp-topbar">
-        <span className="cp-topbar-title">{t('profileTitle')}</span>
+      <div className="cp-header">
+        <h1 className="cp-title">{t('profileTitle')}</h1>
       </div>
 
       {/* ── Hero ── */}

@@ -295,6 +295,16 @@ export default function ClientHome({ user, onNavigateTab }) {
     return t('status' + s.charAt(0).toUpperCase() + s.slice(1)) || s
   }
 
+  function formatShopTime(timeStr) {
+    if (!timeStr) return ''
+    const [hStr, mStr = '00'] = String(timeStr).split(':')
+    const h = parseInt(hStr, 10)
+    if (isNaN(h)) return timeStr
+    const period = h >= 12 ? (lang === 'ar' ? 'م' : 'PM') : (lang === 'ar' ? 'ص' : 'AM')
+    const h12 = h % 12 === 0 ? 12 : h % 12
+    return `${h12}:${mStr.slice(0, 2)} ${period}`
+  }
+
   if (loading) return <ClientHomeSkeleton />
 
   return (
@@ -310,8 +320,8 @@ export default function ClientHome({ user, onNavigateTab }) {
           <span className={`ch-status-dot-pulse ${shopSettings.is_open ? 'open' : 'closed'}`} />
           <span className="ch-head-hours">
             {shopSettings.is_open
-              ? (lang === 'ar' ? `مفتوح اليوم حتى ${shopSettings.close_time}` : `Open today until ${shopSettings.close_time}`)
-              : (lang === 'ar' ? `مغلق · يفتح الساعة ${shopSettings.open_time}` : `Closed · opens at ${shopSettings.open_time}`)}
+              ? (lang === 'ar' ? `مفتوح اليوم حتى ${formatShopTime(shopSettings.close_time)}` : `Open today until ${formatShopTime(shopSettings.close_time)}`)
+              : (lang === 'ar' ? `مغلق · يفتح الساعة ${formatShopTime(shopSettings.open_time)}` : `Closed · opens at ${formatShopTime(shopSettings.open_time)}`)}
           </span>
         </div>
       </header>

@@ -12,12 +12,14 @@ import ClientProfile from '../client/ClientProfile'
 import ClientNotifications from '../client/ClientNotifications'
 import ClientSettings from '../client/ClientSettings'
 import '../styles/client.css'
+import { useHideOnScroll } from '../hooks/useHideOnScroll'
 
 export default function ClientPage() {
   const { user } = useAuth()
   const { t } = useLang()
   const [tab, setTab]       = useState('home')
   const [unread, setUnread] = useState(0)
+  const hideTopbar = useHideOnScroll(tab)
 
   // Bootstrap unread count on mount & request notification permissions
   useEffect(() => {
@@ -92,7 +94,7 @@ export default function ClientPage() {
 
   return (
     <div className="client-shell">
-      <header className="client-topbar">
+      <header className={`client-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
         <div className="client-topbar-avatar" onClick={() => setTab('profile')} title="الملف الشخصي">
           {user?.avatarUrl ? (
             <img src={user.avatarUrl} alt={user.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />

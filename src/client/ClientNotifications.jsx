@@ -110,7 +110,30 @@ export default function ClientNotifications({ user, onUnreadChange }) {
   )
 }
 
+function translateOfferNotif(n, lang) {
+  if (lang !== 'en' || n.type !== 'offer') return { title: n.title, body: n.body }
+  let title = n.title || ''
+  let body = n.body || ''
+
+  title = title
+    .replace(/^🔥\s*عرض خاص:\s*(.+)$/, '🔥 Special Offer: $1')
+    .replace(/^✨\s*خدمة جديدة:\s*(.+)$/, '✨ New Service: $1')
+
+  body = body
+    .replace(
+      /^تم تطبيق خصم\s+(\d+)%\s+على خدمة\s+"([^"]+)"!\s*السعر\s+ال[آا]ن:\s*([^\s]+)\s+ج\.م\s+بدل[اً]?\s+من\s+([^\s]+)\s+ج\.م\.\s*احجز موعدك ال[آا]ن!$/,
+      '$1% discount applied to "$2"! Price is now $3 EGP instead of $4 EGP. Book your appointment now!'
+    )
+    .replace(
+      /^تمت إضافة خدمة جديدة\s+"([^"]+)"\s+بسعر\s+([^\s]+)\s+ج\.م\.\s*متاحة للحجز ال[آا]ن!$/,
+      'New service "$1" added for $2 EGP. Available for booking now!'
+    )
+
+  return { title, body }
+}
+
 function NotifItem({ n, user, t, onRated, lang }) {
+  const { title, body } = translateOfferNotif(n, lang)
   const isRatingReq = n.type === 'rating_request'
   const isPhoneLink = n.action_url && !isRatingReq && n.type === 'booking_rejected'
 
@@ -130,8 +153,8 @@ function NotifItem({ n, user, t, onRated, lang }) {
     <div className={`cn-item ${!n.is_read ? 'unread' : ''} type-${n.type}`}>
       <div className="cn-item-icon">{notifIcon(n.type)}</div>
       <div className="cn-item-body">
-        <div className="cn-item-title">{n.title}</div>
-        <div className="cn-item-msg">{n.body}</div>
+        <div className="cn-item-title">{title}</div>
+        <div className="cn-item-msg">{body}</div>
 
         {isPhoneLink && (
           <div className="cn-action-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
