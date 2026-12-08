@@ -55,6 +55,7 @@ export default function DashTab({ user, onNavigateTab }) {
 
   // Shop settings
   const [shopSettings, setShopSettings]   = useState({ is_open: true, open_time: '09:00', close_time: '22:00' })
+  const manualOpenRef = useRef(false)
   const [savingHours, setSavingHours]     = useState(false)
 
   // Reservation requests
@@ -100,7 +101,11 @@ export default function DashTab({ user, onNavigateTab }) {
 
     async function autoCloseIfPastHours() {
       if (!shopSettings.is_open) return
-      if (!isOutsideWorkingHours(shopSettings.open_time, shopSettings.close_time)) return
+      if (!isOutsideWorkingHours(shopSettings.open_time, shopSettings.close_time)) {
+        manualOpenRef.current = false
+        return
+      }
+      if (manualOpenRef.current) return
 
       setShopSettings(s => ({ ...s, is_open: false }))
       await supabase
@@ -228,8 +233,16 @@ export default function DashTab({ user, onNavigateTab }) {
   /* ── Actions ── */
   async function toggleShopOpen() {
     const newVal = !shopSettings.is_open
+    manualOpenRef.current = newVal
     setShopSettings(s => ({ ...s, is_open: newVal }))
-    await supabase.from('shop_settings').update({ is_open: newVal, updated_at: new Date().toISOString() }).eq('id', 1)
+    const { error } = await supabase
+      .from('shop_settings')
+      .update({ is_open: newVal, updated_at: new Date().toISOString() })
+      .eq('id', 1)
+    if (error) {
+      manualOpenRef.current = !newVal
+      setShopSettings(s => ({ ...s, is_open: !newVal }))
+    }
   }
 
   async function saveHours() {
