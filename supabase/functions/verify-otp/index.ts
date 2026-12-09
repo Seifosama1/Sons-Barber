@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { phone: rawPhone, code, name } = await req.json()
+    const { phone: rawPhone, code, name, email: customEmail, password } = await req.json()
     const phone = normalizeE164(rawPhone)
     const cleanCode = String(code ?? '').trim()
 
@@ -135,17 +135,21 @@ Deno.serve(async (req) => {
       .eq('phone', localPhone)
       .maybeSingle()
 
-    const targetEmail = existingProfile?.email || email
+    const targetEmail = existingProfile?.email || (customEmail && String(customEmail).trim()) || email
 
     if (!existingProfile) {
-      const { data: createdUser, error: createErr } = await supabase.auth.admin.createUser({
+      const createPayload: Record<string, unknown> = {
         email: targetEmail,
         email_confirm: true,
         user_metadata: {
           name: (name && String(name).trim()) || localPhone,
           phone: localPhone,
         },
-      })
+      }
+      if (password && String(password).length >= 6) {
+        createPayload.password = String(password)
+      }
+      const { data: createdUser, error: createErr } = await supabase.auth.admin.createUser(createPayload)
 
       if (createErr && !createErr.message?.toLowerCase().includes('already')) {
         console.error('Create user error:', createErr)

@@ -22,7 +22,8 @@ export default function AuthPage() {
   const [signupConfirm, setSignupConfirm] = useState('')
   const [signupEmail, setSignupEmail] = useState('')
   const [showSignupPass, setShowSignupPass] = useState(false)
-  const [showConfirmPass, setShowConfirmPass] = useState(false)
+  const [signupStep, setSignupStep] = useState('form') // 'form' | 'otp'
+  const [signupOtpCode, setSignupOtpCode] = useState('')
 
   // Forgot / Reset password fields
   const [resetStep, setResetStep] = useState('email') // 'email' | 'code' | 'password'
@@ -72,6 +73,10 @@ export default function AuthPage() {
       setWaStep('phone')
       setWaCode('')
     }
+    if (m === 'signup') {
+      setSignupStep('form')
+      setSignupOtpCode('')
+    }
   }
 
   async function handleLogin(e) {
@@ -95,8 +100,63 @@ export default function AuthPage() {
     if (signupPassword.length < 6)        { setLocalError(t('errMinPass'));    triggerShake(['password']); return }
     if (signupPassword !== signupConfirm) { setLocalError(t('errPassMatch'));  triggerShake(['confirm']); return }
     setSubmitting(true)
-    const ok = await signup({ name: signupName.trim(), phone: signupPhone, email: signupEmail.trim(), password: signupPassword })
-    if (!ok) setSubmitting(false)
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke('send-otp', {
+        body: { phone: signupPhone },
+      })
+      if (fnErr || data?.error) {
+        setLocalError(data?.error || fnErr?.message || 'Failed to send WhatsApp OTP')
+        if (data?.retryAfter) setWaCooldown(data.retryAfter)
+        triggerShake(['phone'])
+      } else {
+        setSignupStep('otp')
+        setWaCooldown(data?.cooldownSeconds ?? 60)
+      }
+    } catch (err) {
+      setLocalError(err.message || 'Failed to send WhatsApp OTP')
+      triggerShake(['phone'])
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleVerifySignupOtp(e) {
+    e.preventDefault()
+    setLocalError('')
+    if (!/^\d{6}$/.test(signupOtpCode.trim())) {
+      setLocalError('Please enter the 6-digit code.')
+      triggerShake(['signupOtp'])
+      return
+    }
+    setSubmitting(true)
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke('verify-otp', {
+        body: {
+          phone: signupPhone,
+          code: signupOtpCode.trim(),
+          name: signupName.trim(),
+          email: signupEmail.trim(),
+          password: signupPassword,
+        },
+      })
+      if (fnErr || data?.error || !data?.token_hash) {
+        setLocalError(data?.error || fnErr?.message || 'Invalid verification code')
+        triggerShake(['signupOtp'])
+        setSubmitting(false)
+        return
+      }
+      const { error: verifyErr } = await supabase.auth.verifyOtp({
+        token_hash: data.token_hash,
+        type: 'magiclink',
+      })
+      if (verifyErr) {
+        setLocalError(verifyErr.message)
+        setSubmitting(false)
+      }
+    } catch (err) {
+      setLocalError(err.message || 'Verification failed')
+      setSubmitting(false)
+    }
   }
 
   async function handleSendResetCode(e) {
@@ -362,7 +422,48 @@ export default function AuthPage() {
             </div>
           )}
 
-          {mode === 'signup' && (
+          {mode === 'signup' && signupStep === 'otp' && (
+            <form className="auth-form" onSubmit={handleVerifySignupOtp} noValidate>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <button type="button" className="link-btn" onClick={() => setSignupStep('form')}>
+                  ← {lang === 'ar' ? 'تعديل البيانات' : 'Edit details'}
+                </button>
+                <span className="field-label" style={{ margin: 0 }}>
+                  {lang === 'ar' ? 'تأكيد واتساب' : 'Verify WhatsApp'}
+                </span>
+              </div>
+              <div className={`field-group ${shakeFields.includes('signupOtp') ? 'field-shake' : ''}`}>
+                <label className="field-label">
+                  {lang === 'ar' ? 'أدخل الرمز المكون من 6 أرقام' : 'Enter 6-digit WhatsApp code'}
+                </label>
+                <input
+                  className={`field-input ${shakeFields.includes('signupOtp') ? 'input-error' : ''}`}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="123456"
+                  value={signupOtpCode}
+                  onChange={e => setSignupOtpCode(e.target.value.replace(/\D/g, ''))}
+                  autoComplete="one-time-code"
+                />
+              </div>
+              <button className="auth-submit" type="submit" disabled={submitting}>
+                {submitting ? <span className="btn-spinner" /> : (lang === 'ar' ? 'تأكيد وإنشاء الحساب' : 'Verify & Create Account')}
+              </button>
+              <button
+                type="button"
+                className="link-btn"
+                disabled={submitting || waCooldown > 0}
+                onClick={handleSignup}
+              >
+                {waCooldown > 0
+                  ? (lang === 'ar' ? `إعادة الإرسال خلال ${waCooldown}ث` : `Resend code in ${waCooldown}s`)
+                  : (lang === 'ar' ? 'إعادة إرسال الرمز' : 'Resend code')}
+              </button>
+            </form>
+          )}
+
+          {mode === 'signup' && signupStep === 'form' && (
             <form className="auth-form" onSubmit={handleSignup} noValidate>
               <div className={`field-group ${shakeFields.includes('name') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('fullName')}</label>
