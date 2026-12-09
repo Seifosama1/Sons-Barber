@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: 1.25rem;
   max-width: 480px;
-  margin: -1.5rem auto 0;
+  margin: -2.5rem auto 0;
   box-sizing: border-box;
   color: #fff;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -94,6 +94,7 @@
 /* Theme Row */
 .cs-theme-row {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
   justify-content: space-between;
 }
@@ -200,6 +201,7 @@
 /* Notifications list */
 .cs-notif-row {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
   justify-content: space-between;
   padding: 0.35rem 0;
