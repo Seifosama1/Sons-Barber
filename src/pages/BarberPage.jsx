@@ -95,7 +95,8 @@ export default function BarberPage() {
   return (
     <div className="barber-shell" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       {/* Top Bar */}
-      <header className={`barber-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
+      {tab !== 'settings' && (
+        <header className={`barber-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
         <div
           className="barber-topbar-avatar"
           onClick={() => switchTab('profile')}
@@ -142,6 +143,7 @@ export default function BarberPage() {
           </svg>
         </button>
       </header>
+      )}
 
       {/* Main Page Content */}
       <main className="barber-content">

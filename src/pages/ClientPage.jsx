@@ -94,7 +94,8 @@ export default function ClientPage() {
 
   return (
     <div className="client-shell">
-      <header className={`client-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
+      {tab !== 'settings' && (
+        <header className={`client-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
         <div className="client-topbar-avatar" onClick={() => setTab('profile')} title="الملف الشخصي">
           {user?.avatarUrl ? (
             <img src={user.avatarUrl} alt={user.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
@@ -113,6 +114,7 @@ export default function ClientPage() {
           </svg>
         </button>
       </header>
+      )}
       <main className="client-content">
         <Suspense fallback={null}>
           {tab === 'home'          && <ClientHome          user={user} onNavigateTab={setTab} />}

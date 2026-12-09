@@ -24,6 +24,17 @@
   backdrop-filter: blur(16px);
 }
 
+.cs-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cs-header-icon {
+  color: var(--gold, #c9a84c);
+  flex-shrink: 0;
+}
+
 .cs-header-title {
   font-size: 1.25rem;
   font-weight: 800;
