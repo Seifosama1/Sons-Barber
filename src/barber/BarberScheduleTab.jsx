@@ -138,12 +138,24 @@ export default function BarberScheduleTab({ user }) {
     fetchAppts()
   }
 
+  function format12Hour(hhmm) {
+    if (!hhmm) return ''
+    const [hStr, mStr = '00'] = hhmm.split(':')
+    const h24 = parseInt(hStr, 10)
+    if (Number.isNaN(h24)) return hhmm
+    const period = h24 >= 12 ? 'PM' : 'AM'
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12
+    return `${h12}:${mStr.slice(0, 2)} ${period}`
+  }
+
   function formatTime(iso) {
     if (!iso) return ''
     const d = new Date(iso)
-    const h = String(d.getHours()).padStart(2, '0')
+    const h24 = d.getHours()
     const m = String(d.getMinutes()).padStart(2, '0')
-    return `${h}:${m}`
+    const period = h24 >= 12 ? 'PM' : 'AM'
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12
+    return `${h12}:${m} ${period}`
   }
 
   if (loading) return <BarberScheduleSkeleton />
@@ -163,7 +175,7 @@ export default function BarberScheduleTab({ user }) {
           <span style={{ color: shopHours.isOpen ? '#2ecc71' : '#e74c3c' }}>{shopHours.isOpen ? t('barberShopOpenStatus') : t('shopClosed')}</span>
         </div>
         <div className="bs-shop-hours">
-          {shopHours.open} ~ {shopHours.close}
+          {format12Hour(shopHours.open)} ~ {format12Hour(shopHours.close)}
         </div>
       </div>
 
