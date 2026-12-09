@@ -4,6 +4,7 @@ import { serviceSelect } from '../lib/serviceDb'
 import { notifyRescheduleRequest } from '../lib/usePushNotifications'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
+import { isShopCurrentlyOpen } from '../lib/shopHours'
 import BookingSheet from './BookingSheet'
 import Toast from '../components/Toast'
 import { ClientHomeSkeleton } from '../components/ClientSkeletons'
@@ -139,7 +140,7 @@ export default function ClientHome({ user, onNavigateTab }) {
   // Live Realtime Subscriptions
   useRealtime('shop_settings', {}, (payload) => {
     if (payload.new) setShopSettings({
-      is_open: payload.new.is_open,
+      is_open: isShopCurrentlyOpen(payload.new),
       open_time: payload.new.open_time?.slice(0,5) || '09:00',
       close_time: payload.new.close_time?.slice(0,5) || '22:00',
     })
@@ -152,7 +153,7 @@ export default function ClientHome({ user, onNavigateTab }) {
   async function fetchShopSettings() {
     const { data } = await supabase.from('shop_settings').select('*').eq('id', 1).single()
     if (data) setShopSettings({
-      is_open: data.is_open,
+      is_open: isShopCurrentlyOpen(data),
       open_time: data.open_time?.slice(0,5) || '09:00',
       close_time: data.close_time?.slice(0,5) || '22:00',
     })

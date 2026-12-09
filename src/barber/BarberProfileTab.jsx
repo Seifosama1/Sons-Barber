@@ -431,26 +431,26 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
         <div className="bp-modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowEditBioModal(false)}>
           <div className="modal-sheet" style={{ maxWidth: 420, width: '92%', background: '#121212', borderRadius: 20, padding: '1.2rem', border: '1px solid #282828' }}>
             <div className="sheet-title" style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '1rem', textAlign: 'center' }}>
-              تعديل النبذة والروابط
+              {t('bpEditBioTitle')}
             </div>
 
             <form onSubmit={handleSaveBio} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               <div>
                 <label style={{ fontSize: '0.78rem', color: '#888', display: 'block', marginBottom: 4 }}>
-                  نبذة عنك
+                  {t('bpBioLabel')}
                 </label>
                 <textarea
                   rows={3}
                   value={bioInput}
                   onChange={(e) => setBioInput(e.target.value)}
-                  placeholder="اكتب نبذة مهنية عن خبرتك وأسلوبك في الحلاقة..."
+                  placeholder={t('bpBioPlaceholder')}
                   style={{ width: '100%', padding: '0.7rem', background: '#1a1a1a', border: '1px solid #333', borderRadius: 10, color: '#fff', fontSize: '0.85rem', boxSizing: 'border-box', resize: 'none' }}
                 />
               </div>
 
               <div>
                 <label style={{ fontSize: '0.78rem', color: '#888', display: 'block', marginBottom: 4 }}>
-                  رابط إنستجرام (Instagram)
+                  {t('bpInstagramLabel')}
                 </label>
                 <input
                   type="url"
@@ -464,7 +464,7 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
 
               <div>
                 <label style={{ fontSize: '0.78rem', color: '#888', display: 'block', marginBottom: 4 }}>
-                  رابط تيك توك (TikTok)
+                  {t('bpTiktokLabel')}
                 </label>
                 <input
                   type="url"
@@ -478,7 +478,7 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
 
               <div>
                 <label style={{ fontSize: '0.78rem', color: '#888', display: 'block', marginBottom: 4 }}>
-                  رقم الواتساب (WhatsApp)
+                  {t('bpWhatsappLabel')}
                 </label>
                 <input
                   type="tel"
@@ -496,14 +496,14 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
                   onClick={() => setShowEditBioModal(false)}
                   style={{ flex: 1, padding: '0.75rem', background: '#222', color: '#aaa', border: 'none', borderRadius: 10, fontWeight: 700, cursor: 'pointer' }}
                 >
-                  إلغاء
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingBio}
                   style={{ flex: 2, padding: '0.75rem', background: 'linear-gradient(135deg, #c9a84c, #8b6914)', color: '#000', border: 'none', borderRadius: 10, fontWeight: 800, cursor: 'pointer' }}
                 >
-                  {savingBio ? 'جاري الحفظ...' : 'حفظ التعديلات'}
+                  {savingBio ? t('bpSaving') : t('bpSaveChanges')}
                 </button>
               </div>
             </form>
@@ -516,7 +516,7 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
         <div className="bp-modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowAddPostModal(false)}>
           <div className="modal-sheet" style={{ maxWidth: 420, width: '92%', background: '#121212', borderRadius: 20, padding: '1.2rem', border: '1px solid #282828' }}>
             <div className="sheet-title" style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '1rem', textAlign: 'center' }}>
-              إضافة عمل جديد لمعرضك
+              {t('bpAddPostTitle')}
             </div>
 
             <form onSubmit={handleUploadPost} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -551,8 +551,8 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
                         <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
                       </svg>
                     </div>
-                    <div style={{ color: 'var(--gold)', fontWeight: 700, fontSize: '0.88rem' }}>اضغط لاختيار صورة أو فيديو</div>
-                    <div style={{ color: '#666', fontSize: '0.72rem', marginTop: 2 }}>يدعم JPG, PNG, MP4 حتى 50MB</div>
+                    <div style={{ color: 'var(--gold)', fontWeight: 700, fontSize: '0.88rem' }}>{t('bpPickMedia')}</div>
+                    <div style={{ color: '#666', fontSize: '0.72rem', marginTop: 2 }}>{t('bpMediaSupport')}</div>
                   </div>
                 )}
                 <input
@@ -566,11 +566,11 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
 
               <div>
                 <label style={{ fontSize: '0.78rem', color: '#888', display: 'block', marginBottom: 4 }}>
-                  وصف المنشور (اختياري)
+                  {t('bpPostCaptionLabel')}
                 </label>
                 <input
                   type="text"
-                  placeholder="مثال: قصة كلاسيكية مع تحديد اللحية"
+                  placeholder={t('bpPostCaptionPlaceholder')}
                   value={postCaption}
                   onChange={(e) => setPostCaption(e.target.value)}
                   style={{ width: '100%', padding: '0.75rem', background: '#1a1a1a', border: '1px solid #333', borderRadius: 10, color: '#fff', fontSize: '0.88rem', boxSizing: 'border-box' }}
@@ -583,14 +583,14 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
                   onClick={() => setShowAddPostModal(false)}
                   style={{ flex: 1, padding: '0.75rem', background: '#222', color: '#aaa', border: 'none', borderRadius: 10, fontWeight: 700, cursor: 'pointer' }}
                 >
-                  إلغاء
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={!postFile || uploadingPost}
                   style={{ flex: 2, padding: '0.75rem', background: 'linear-gradient(135deg, #c9a84c, #8b6914)', color: '#000', border: 'none', borderRadius: 10, fontWeight: 800, cursor: 'pointer', opacity: !postFile ? 0.5 : 1 }}
                 >
-                  {uploadingPost ? 'جاري النشر...' : 'نشر الآن'}
+                  {uploadingPost ? t('bpPublishing') : t('bpPublishNow')}
                 </button>
               </div>
             </form>

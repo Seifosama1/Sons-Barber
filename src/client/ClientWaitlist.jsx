@@ -4,6 +4,7 @@ import { serviceInsert } from '../lib/serviceDb'
 import { barberQueueJoinText } from '../lib/notifText'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
+import { isShopCurrentlyOpen } from '../lib/shopHours'
 import Toast from '../components/Toast'
 import { ClientWaitlistSkeleton } from '../components/ClientSkeletons'
 import { checkQueueJoinLimit } from '../lib/rateLimit'
@@ -85,6 +86,13 @@ export default function ClientWaitlist({ user }) {
   }
 
   async function joinWaitlist(barber) {
+    // Block joining if shop is currently closed
+    const { data: shopData } = await supabase.from('shop_settings').select('is_open, open_time, close_time').eq('id', 1).single()
+    if (!isShopCurrentlyOpen(shopData)) {
+      setToast({ msg: t('shopClosed'), type: 'error' })
+      return
+    }
+
     // Check if client is already waiting or in_service in ANY barber's queue
     const currentActive = Object.values(mapRef.current).find(
       info => info.myEntry && (info.myEntry.status === 'waiting' || info.myEntry.status === 'in_service')

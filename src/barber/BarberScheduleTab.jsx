@@ -4,6 +4,7 @@ import { serviceSelect } from '../lib/serviceDb'
 import { notifyRescheduleAction } from '../lib/usePushNotifications'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
+import { isShopCurrentlyOpen } from '../lib/shopHours'
 import { BarberScheduleSkeleton } from '../components/ClientSkeletons'
 
 function formatApptTimeBarber(iso, lang = 'ar') {
@@ -85,7 +86,7 @@ export default function BarberScheduleTab({ user }) {
       setShopHours({
         open: data.open_time?.slice(0, 5) || '09:00',
         close: data.close_time?.slice(0, 5) || '22:00',
-        isOpen: data.is_open ?? true,
+        isOpen: isShopCurrentlyOpen(data),
       })
     }
   }
@@ -158,8 +159,8 @@ export default function BarberScheduleTab({ user }) {
       {/* Shop Hours Card */}
       <div className="bs-shop-card">
         <div className="bs-shop-status">
-          <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#2ecc71', display: 'inline-block' }} />
-          <span>{t('barberShopOpenStatus')}</span>
+          <span style={{ width: 8, height: 8, borderRadius: '50%', background: shopHours.isOpen ? '#2ecc71' : '#e74c3c', display: 'inline-block' }} />
+          <span style={{ color: shopHours.isOpen ? '#2ecc71' : '#e74c3c' }}>{shopHours.isOpen ? t('barberShopOpenStatus') : t('shopClosed')}</span>
         </div>
         <div className="bs-shop-hours">
           {shopHours.open} ~ {shopHours.close}

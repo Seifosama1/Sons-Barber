@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { BarberQueueSkeleton } from '../components/ClientSkeletons'
 import { useRealtime } from '../lib/useRealtime'
 import { notifyClientPush, notifyRescheduleAction } from '../lib/usePushNotifications'
 import { bookingApprovedText, bookingRejectedText } from '../lib/notifText'
@@ -412,9 +413,7 @@ export default function DashTab({ user, onNavigateTab }) {
         </div>
 
         {loadingReq ? (
-          <div style={{ display:'flex', justifyContent:'center', padding:'1.5rem' }}>
-            <div className="app-spinner" style={{ width:28, height:28 }} />
-          </div>
+          <BarberQueueSkeleton />
         ) : requests.length === 0 ? (
           <div className="req-empty">
             <CheckCircleIcon />
