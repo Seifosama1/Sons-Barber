@@ -117,10 +117,11 @@ export default function ClientHome({ user, onNavigateTab }) {
     clearTimeout(refetchTimer.current)
     refetchTimer.current = setTimeout(() => {
       fetchRecentSessions()
+      fetchNextAppointment()
       fetchServices()
       fetchBarbers()
     }, 400)
-  }, [])
+  }, [user?.id])
 
   useEffect(() => {
     Promise.all([
@@ -177,7 +178,8 @@ export default function ClientHome({ user, onNavigateTab }) {
 
   // ── Next appointment ──
   async function fetchNextAppointment() {
-    const { data } = await supabase
+    if (!user?.id) return
+    const { data, error } = await supabase
       .from('appointments')
       .select('id, barber_id, scheduled_at, reschedule_pending, rescheduled_at, barber:barber_id(name), services(name, price)')
       .eq('client_id', user.id)
@@ -186,6 +188,7 @@ export default function ClientHome({ user, onNavigateTab }) {
       .order('scheduled_at', { ascending: true })
       .limit(1)
       .maybeSingle()
+    if (error) console.error('[ClientHome] nextAppt fetch error:', error)
     setNextAppt(data || null)
   }
 

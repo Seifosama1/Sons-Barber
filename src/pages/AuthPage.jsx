@@ -6,7 +6,7 @@ import '../styles/auth.css'
 
 export default function AuthPage() {
   const { login, signup, sendResetCode, verifyResetCode, updatePassword, error, setError } = useAuth()
-  const { t } = useLang()
+  const { t, lang, setLang } = useLang()
   const [mode, setMode] = useState('login')
 
   // Login fields
@@ -126,6 +126,23 @@ export default function AuthPage() {
 
   return (
     <div className="auth-root">
+      <div className="auth-lang-toggle" role="group" aria-label="Language">
+        <button
+          type="button"
+          className={`auth-lang-btn ${lang === 'en' ? 'active' : ''}`}
+          onClick={() => setLang('en')}
+        >
+          EN
+        </button>
+        <button
+          type="button"
+          className={`auth-lang-btn ${lang === 'ar' ? 'active' : ''}`}
+          onClick={() => setLang('ar')}
+        >
+          عربي
+        </button>
+      </div>
+
       <div className="auth-bg">
         <div className="bg-circle bg-circle-1" />
         <div className="bg-circle bg-circle-2" />

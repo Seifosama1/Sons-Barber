@@ -4,7 +4,6 @@ import AuthPage from './pages/AuthPage'
 import AdminPage from './pages/AdminPage'
 import ClientPage from './pages/ClientPage'
 import BarberPage from './pages/BarberPage'
-import LanguagePicker from './pages/LanguagePicker'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { LanguageProvider, useLang } from './context/LanguageContext'
 import { ConfirmProvider } from './context/ConfirmContext'
@@ -127,14 +126,6 @@ function AppRoutes() {
 }
 
 function AppWithLangCheck() {
-  // Show language picker only once — if no lang stored yet
-  const hasLang = localStorage.getItem('lang')
-  const [pickerDone, setPickerDone] = useState(!hasLang ? false : true)
-
-  if (!pickerDone) {
-    return <LanguagePicker onDone={() => setPickerDone(true)} />
-  }
-
   return (
     <AuthProvider>
       <ConfirmProvider>
