@@ -57,6 +57,17 @@ export default function BarberPage() {
     }
   })
 
+  // Live native notification whenever a notification row targets this barber (iOS Safari / PWA / Desktop)
+  useRealtime('notifications', user?.id ? { filter: `target_user_id=eq.${user.id}` } : {}, (payload) => {
+    if (payload?.eventType === 'INSERT' && payload?.new) {
+      showNativeNotification({
+        title: payload.new.title || 'Sons Barber',
+        body: payload.new.body || '',
+        tag: `notif-${payload.new.type}-${payload.new.id}`
+      })
+    }
+  })
+
   async function checkNewAppointments() {
     const today = new Date().toISOString().slice(0, 10)
     const lastSeen = localStorage.getItem(`barber_last_seen_appts_${user?.id}`) || '1970-01-01'
