@@ -13,15 +13,10 @@
 
 /* Header */
 .cs-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 1rem 0 0.8rem;
-  background: rgba(10, 10, 10, 0.95);
-  backdrop-filter: blur(16px);
 }
 
 .cs-header-brand {
