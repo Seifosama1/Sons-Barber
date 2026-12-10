@@ -363,10 +363,15 @@ export default function ClientHome({ user, onNavigateTab }) {
                     setShowReschedule(true)
                   }}
                 >
-                  {lang === 'ar' ? 'إعادة جدولة' : 'Reschedule'}
+                  <CalendarIcon />
+                  <span>{lang === 'ar' ? 'إعادة جدولة' : 'Reschedule'}</span>
                 </button>
                 <button className="ch-next-appt-cancel" onClick={() => setShowCancelConfirm(true)}>
-                  {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                  <span>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</span>
                 </button>
               </div>
             )}
@@ -377,42 +382,35 @@ export default function ClientHome({ user, onNavigateTab }) {
             <span>{lang === 'ar' ? 'لا يوجد موعد قادم' : 'No upcoming appointment'}</span>
           </div>
         )}
-      </div>
 
-      {/* ── 3. Book + Quick Actions ── */}
-      {/* Big gold book button */}
-      <button className="ch-book-big-btn" onClick={() => setShowBooking(true)} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-          <line x1="16" y1="2" x2="16" y2="6" />
-          <line x1="8" y1="2" x2="8" y2="6" />
-          <line x1="3" y1="10" x2="21" y2="10" />
-        </svg>
-        <span>{t('bookNow')}</span>
-      </button>
-
-      {/* Quick action rows card */}
-      <div className="ch-quick-card">
-        {/* Join live queue row — always shown */}
+        {/* Big gold book button */}
         <button
-          className="ch-quick-row"
-          onClick={() => onNavigateTab ? onNavigateTab('waitlist') : null}
+          className={`ch-book-big-btn ${nextAppt ? 'is-disabled' : ''}`}
+          disabled={!!nextAppt}
+          onClick={() => setShowBooking(true)}
         >
-          <div className="ch-quick-row-left">
-            <span style={{ color: 'var(--gold)', display: 'flex' }}><QueueIconSm /></span>
-            <div className="ch-quick-row-text">
-              <span className="ch-quick-row-title">{lang === 'ar' ? 'انضم لقائمة الانتظار' : 'Join the live queue'}</span>
-            </div>
-          </div>
-          <ChevronRightIcon />
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span>{t('bookNow')}</span>
         </button>
+
+        {nextAppt && (
+          <div className="ch-next-appt-hint">
+            {lang === 'ar' ? 'لديك حجز بالفعل. قم بإعادة الجدولة أو الإلغاء للحجز مرة أخرى.' : 'You already have a booking. Reschedule or cancel to book again.'}
+          </div>
+        )}
 
         {/* Book same again — only if there's a previous session */}
         {recentSessions.length > 0 && (
           <>
-            <div className="ch-quick-divider" />
+            <div className="ch-next-appt-divider" />
             <button
-              className="ch-quick-row"
+              className={`ch-quick-row ch-rebook-in-card ${nextAppt ? 'is-disabled' : ''}`}
+              disabled={!!nextAppt}
               onClick={() => {
                 const last = recentSessions[0]
                 setRebookData({
@@ -435,6 +433,26 @@ export default function ClientHome({ user, onNavigateTab }) {
             </button>
           </>
         )}
+      </div>
+
+      {/* ── 3. Live Waitlist Divider & Card ── */}
+      <div className="ch-waitlist-or">
+        {lang === 'ar' ? 'أو يمكنك الانضمام لقائمة الانتظار المباشرة' : 'or you can join the live waitlist'}
+      </div>
+
+      <div className="ch-quick-card">
+        <button
+          className="ch-quick-row"
+          onClick={() => onNavigateTab ? onNavigateTab('waitlist') : null}
+        >
+          <div className="ch-quick-row-left">
+            <span style={{ color: 'var(--gold)', display: 'flex' }}><QueueIconSm /></span>
+            <div className="ch-quick-row-text">
+              <span className="ch-quick-row-title">{lang === 'ar' ? 'انضم لقائمة الانتظار' : 'Join the live queue'}</span>
+            </div>
+          </div>
+          <ChevronRightIcon />
+        </button>
       </div>
 
       {/* ── 3. Services and Offers Strip ── */}
