@@ -12,7 +12,7 @@ function getNext14Days() {
   })
 }
 
-export default function BookingSheet({ user, onClose, onBooked, initialBarber }) {
+export default function BookingSheet({ user, onClose, onBooked, initialBarber, initialService }) {
   const { askConfirm } = useConfirm()
   const { t, lang } = useLang()
   const [step, setStep]           = useState(initialBarber ? 2 : 1)
@@ -22,7 +22,7 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber })
   const [selBarber, setSelBarber] = useState(initialBarber || null)
   const [selDate, setSelDate]     = useState(null)
   const [selHour, setSelHour]     = useState(null)
-  const [selService, setSelService] = useState(null)
+  const [selService, setSelService] = useState(initialService || null)
   const [takenHours, setTakenHours] = useState([])
   const [shopHours, setShopHours] = useState({ open: 9, close: 22 })
   const [receipt, setReceipt]     = useState(null)
@@ -238,9 +238,9 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber })
           <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
             {[
               { n: 1, label: lang === 'ar' ? 'الحلاق' : 'Barber' },
-              { n: 2, label: lang === 'ar' ? 'الخدمة' : 'Service' },
-              { n: 3, label: lang === 'ar' ? 'التاريخ' : 'Date' },
-              { n: 4, label: lang === 'ar' ? 'الوقت' : 'Time' },
+              { n: 2, label: lang === 'ar' ? 'التاريخ' : 'Date' },
+              { n: 3, label: lang === 'ar' ? 'الوقت' : 'Time' },
+              { n: 4, label: lang === 'ar' ? 'الخدمة' : 'Service' },
               { n: 5, label: lang === 'ar' ? 'تأكيد' : 'Confirm' },
             ].map(({ n, label }, idx) => (
               <div key={n} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>

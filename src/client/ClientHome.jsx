@@ -20,6 +20,7 @@ export default function ClientHome({ user, onNavigateTab }) {
   const [loading, setLoading] = useState(true)
   const [selectedBarber, setSelectedBarber] = useState(null)
   const [showBooking, setShowBooking] = useState(false)
+  const [rebookData, setRebookData]   = useState(null)
   const [toast, setToast] = useState(null)
   const [showAllSessions, setShowAllSessions] = useState(false)
   const [showAllBarbers, setShowAllBarbers] = useState(false)
@@ -412,7 +413,14 @@ export default function ClientHome({ user, onNavigateTab }) {
             <div className="ch-quick-divider" />
             <button
               className="ch-quick-row"
-              onClick={() => setShowBooking(true)}
+              onClick={() => {
+                const last = recentSessions[0]
+                setRebookData({
+                  barber: last?.barber ? { id: last.barber_id || last.barber.id, name: last.barber.name } : null,
+                  service: last?.services ? { id: last.service_id || last.services.id, ...last.services } : null,
+                })
+                setShowBooking(true)
+              }}
             >
               <div className="ch-quick-row-left">
                 <RebookIcon />
@@ -701,9 +709,12 @@ export default function ClientHome({ user, onNavigateTab }) {
       {showBooking && (
         <BookingSheet
           user={user}
-          onClose={() => setShowBooking(false)}
+          initialBarber={rebookData?.barber}
+          initialService={rebookData?.service}
+          onClose={() => { setShowBooking(false); setRebookData(null) }}
           onBooked={() => {
             setShowBooking(false)
+            setRebookData(null)
             fetchRecentSessions()
             fetchNextAppointment()
             setToast({ msg: t('bookingSuccess'), type: 'success' })
