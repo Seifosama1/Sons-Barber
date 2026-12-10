@@ -6,7 +6,7 @@ import { useLang } from '../context/LanguageContext'
 import { BarberHomeSkeleton } from '../components/ClientSkeletons'
 
 export default function BarberHomeTab({ user, onNavigateTab }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [isActive, setIsActive] = useState(user?.is_active ?? true)
   const [chairClient, setChairClient] = useState(null)
   const [nextClient, setNextClient] = useState(null)
@@ -69,7 +69,7 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
     const parseEntry = (q) => {
       if (!q) return null
       const isApp = !!q.client_id
-      const name = q.profiles?.name || (q.walk_in_name && q.walk_in_name !== 'WAITING_PAYMENT' && q.walk_in_name !== 'عميل بدون تطبيق' ? q.walk_in_name : null) || (q.walk_in_phone ? `عميل (${q.walk_in_phone.slice(-4)})` : (isApp ? 'عميل بالتطبيق' : 'عميل بدون تطبيق'))
+      const name = q.profiles?.name || (q.walk_in_name && q.walk_in_name !== 'WAITING_PAYMENT' && q.walk_in_name !== 'عميل بدون تطبيق' && q.walk_in_name !== 'Walk-in Client' ? q.walk_in_name : null) || (q.walk_in_phone ? (lang === 'ar' ? `عميل (${q.walk_in_phone.slice(-4)})` : `Client (${q.walk_in_phone.slice(-4)})`) : (isApp ? (lang === 'ar' ? 'عميل بالتطبيق' : 'App Client') : (lang === 'ar' ? 'عميل بدون تطبيق' : 'Walk-in Client')))
       return { id: q.id, name, isApp, added_by_admin: q.added_by_admin, entry: q }
     }
 
