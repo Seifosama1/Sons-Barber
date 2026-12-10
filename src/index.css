@@ -48,13 +48,13 @@ body {
    and let the scroll containers themselves be the bounce surface.
 */
 html, body {
-  overscroll-behavior-y: auto;
+  overscroll-behavior-y: none;
 }
 
 .client-content,
 .admin-content {
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: auto;
+  overscroll-behavior-y: none;
 }
 
 /* Barber shell scrolls at body level (min-height layout) */
