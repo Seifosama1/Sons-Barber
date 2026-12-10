@@ -42,8 +42,8 @@ export default function BarberPage() {
       const allowed = localStorage.getItem(`barber_notif_queue_${user?.id}`) !== 'false'
       if (allowed) {
         showNativeNotification({
-          title: 'عميل جديد انضم لطابورك! ✂️',
-          body: 'انضم عميل جديد لقائمة الانتظار المباشرة الخاصة بك.',
+          title: lang === 'ar' ? 'عميل جديد انضم لطابورك! ✂️' : 'New Client Joined Your Queue! ✂️',
+          body: lang === 'ar' ? 'انضم عميل جديد لقائمة الانتظار المباشرة الخاصة بك.' : 'A new client joined your live waiting list.',
           tag: `barber-queue-${payload.new.id}`
         })
       }
