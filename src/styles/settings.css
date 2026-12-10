@@ -39,6 +39,10 @@
   margin: 0;
 }
 
+html[dir="ltr"] .cs-back-btn svg {
+  transform: rotate(180deg);
+}
+
 .cs-back-btn {
   width: 40px;
   height: 40px;

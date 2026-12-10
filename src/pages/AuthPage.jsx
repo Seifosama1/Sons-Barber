@@ -146,6 +146,7 @@ export default function AuthPage() {
         setSubmitting(false)
         return
       }
+      setLang('en')
       const { error: verifyErr } = await supabase.auth.verifyOtp({
         token_hash: data.token_hash,
         type: 'magiclink',
@@ -246,6 +247,7 @@ export default function AuthPage() {
         setSubmitting(false)
         return
       }
+      setLang('en')
       const { error: verifyErr } = await supabase.auth.verifyOtp({
         token_hash: data.token_hash,
         type: 'magiclink',
