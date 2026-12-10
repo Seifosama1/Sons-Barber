@@ -121,7 +121,7 @@ function translateOfferNotif(n, lang) {
 
   body = body
     .replace(
-      /^تم تطبيق خصم\s+(\d+)%\s+على خدمة\s+"([^"]+)"!\s*السعر\s+ال[آا]ن:\s*([^\s]+)\s+ج\.م\s+بدل[اً]?\s+من\s+([^\s]+)\s+ج\.م\.\s*احجز موعدك ال[آا]ن!$/,
+      /^تم تطبيق خصم\s+(\d+)%\s+على خدمة\s+"([^"]+)"!\s*السعر\s+ال[آا]ن:\s*([^\s]+)\s+ج\.م\s+بدلا[\u064b]?\s+من\s+([^\s]+)\s+ج\.م\.\s*احجز موعدك ال[آا]ن!$/,
       '$1% discount applied to "$2"! Price is now $3 EGP instead of $4 EGP. Book your appointment now!'
     )
     .replace(
