@@ -88,6 +88,7 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
       .select('id, scheduled_at, barber:barber_id(name), services(name)')
       .eq('client_id', user.id)
       .eq('status', 'pending')
+      .gte('scheduled_at', new Date().toISOString())
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
