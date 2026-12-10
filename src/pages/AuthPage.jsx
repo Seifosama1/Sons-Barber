@@ -270,22 +270,23 @@ export default function AuthPage() {
 
   return (
     <div className="auth-root">
-      <div className="auth-lang-toggle" role="group" aria-label="Language">
-        <button
-          type="button"
-          className={`auth-lang-btn ${lang === 'en' ? 'active' : ''}`}
-          onClick={() => setLang('en')}
-        >
-          EN
-        </button>
-        <button
-          type="button"
-          className={`auth-lang-btn ${lang === 'ar' ? 'active' : ''}`}
-          onClick={() => setLang('ar')}
-        >
-          عربي
-        </button>
-      </div>
+      <button
+        type="button"
+        className="auth-lang-toggle auth-lang-btn active"
+        aria-label="Toggle language"
+        onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px' }}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m5 8 6 6" />
+          <path d="m4 14 6-6 2-3" />
+          <path d="M2 5h12" />
+          <path d="M7 2h1" />
+          <path d="m22 22-5-10-5 10" />
+          <path d="M14 18h6" />
+        </svg>
+        <span>{lang === 'en' ? 'AR' : 'EN'}</span>
+      </button>
 
       <div className="auth-bg">
         <div className="bg-circle bg-circle-1" />
