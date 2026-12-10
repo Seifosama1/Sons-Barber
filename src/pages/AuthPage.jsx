@@ -22,6 +22,7 @@ export default function AuthPage() {
   const [signupConfirm, setSignupConfirm] = useState('')
   const [signupEmail, setSignupEmail] = useState('')
   const [showSignupPass, setShowSignupPass] = useState(false)
+  const [showConfirmPass, setShowConfirmPass] = useState(false)
   const [signupStep, setSignupStep] = useState('form') // 'form' | 'otp'
   const [signupOtpCode, setSignupOtpCode] = useState('')
 

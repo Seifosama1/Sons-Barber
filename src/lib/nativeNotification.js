@@ -86,7 +86,8 @@ export async function initPushNotifications(userId) {
         try { navigator.vibrate([200, 100, 200]) } catch {}
       }
 
-      // Show local notification banner when app is active in foreground
+      // Foreground push already handled by app-icon notification; skip duplicate LocalNotifications
+      /*
       if (Capacitor.isPluginAvailable('LocalNotifications')) {
         await LocalNotifications.schedule({
           notifications: [
@@ -103,6 +104,7 @@ export async function initPushNotifications(userId) {
           ]
         }).catch(err => console.warn('Could not display local notification:', err))
       }
+      */
     })
 
     // 5. User tapped on a push notification (works from background or closed state)
@@ -169,24 +171,9 @@ export async function showNativeNotification({ title, body, icon = '/icons/icon-
 
   try {
     if (Capacitor.isNativePlatform()) {
-      if (Capacitor.isPluginAvailable('LocalNotifications')) {
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              title,
-              body,
-              id: Math.floor(Math.random() * 100000),
-              channelId: 'high_importance_channel',
-              schedule: { at: new Date(Date.now() + 100) },
-              sound: 'default',
-              smallIcon: 'ic_launcher',
-              iconColor: '#C9A84C',
-              extra: data
-            }
-          ]
-        })
-        return
-      }
+      // Skip Capacitor LocalNotifications to avoid duplicate yellow-icon notification;
+      // FCM/Web Push already delivers the notification with the app icon.
+      return
     }
 
     // Web Notification fallback
