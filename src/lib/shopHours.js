@@ -21,9 +21,8 @@ export function isOutsideWorkingHours(openTime, closeTime) {
 }
 
 /**
- * Returns true only if shop_settings.is_open is true AND current time is within working hours.
+ * Returns true if shop_settings.is_open is true (admin toggle is the source of truth).
  */
 export function isShopCurrentlyOpen(shopSettings) {
-  if (!shopSettings?.is_open) return false
-  return !isOutsideWorkingHours(shopSettings.open_time, shopSettings.close_time)
+  return Boolean(shopSettings?.is_open)
 }
