@@ -100,24 +100,8 @@ export default function DashTab({ user, onNavigateTab }) {
       return nowMinutes >= closeMinutes && nowMinutes < openMinutes
     }
 
-    async function autoCloseIfPastHours() {
-      if (!shopSettings.is_open) return
-      if (!isOutsideWorkingHours(shopSettings.open_time, shopSettings.close_time)) {
-        manualOpenRef.current = false
-        return
-      }
-      if (manualOpenRef.current) return
-
-      setShopSettings(s => ({ ...s, is_open: false }))
-      await supabase
-        .from('shop_settings')
-        .update({ is_open: false, updated_at: new Date().toISOString() })
-        .eq('id', 1)
-    }
-
-    autoCloseIfPastHours()
-    const id = setInterval(autoCloseIfPastHours, 60000)
-    return () => clearInterval(id)
+    // Admin toggle (toggleShopOpen) is the source of truth for shop_settings.is_open;
+    // do not auto-overwrite is_open to false on mount/account switch.
   }, [shopSettings.is_open, shopSettings.open_time, shopSettings.close_time])
 
   // ── Realtime subscriptions ──
