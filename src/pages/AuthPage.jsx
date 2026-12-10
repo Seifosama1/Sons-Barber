@@ -343,11 +343,13 @@ export default function AuthPage() {
               <button className="auth-submit" type="submit" disabled={submitting}>
                 {submitting ? <span className="btn-spinner" /> : t('loginBtn')}
               </button>
+              {/* WhatsApp OTP login hidden until business number is linked
               <p className="auth-switch-hint" style={{ marginBottom: 6 }}>
                 <button type="button" className="link-btn" onClick={() => switchMode('whatsapp')}>
                   {lang === 'ar' ? 'تسجيل الدخول عبر واتساب OTP' : 'Login with WhatsApp OTP'}
                 </button>
               </p>
+              */}
               <p className="auth-switch-hint" style={{ marginBottom: 6 }}>
                 <button type="button" className="link-btn" onClick={() => switchMode('forgot')}>
                   {t('forgotPassword')}
