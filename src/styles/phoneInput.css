@@ -3,35 +3,36 @@
 .phone-field {
   display: flex;
   align-items: center;
-  background: #0d0d0d;
-  border: 1px solid #1c1c1c;
-  border-radius: 10px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
   overflow: hidden;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.2s;
   direction: ltr;
   position: relative;
-  min-height: 52px;
+  min-height: 46px;
 }
 
 .phone-field.focused {
-  border-color: #c9a84c;
-  box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.12);
+  border-bottom-color: #c9a84c;
+  box-shadow: none;
 }
 .phone-field.valid {
-  border-color: #c9a84c;
-  box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.08);
+  border-bottom-color: #c9a84c;
+  box-shadow: none;
 }
 .phone-field.invalid {
-  border-color: #e74c3c;
-  box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.08);
+  border-bottom-color: #e74c3c;
+  box-shadow: none;
 }
 
 /* Prefix section */
 .phone-prefix {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 0.75rem;
+  gap: 6px;
+  padding: 0 0.65rem 0 0.15rem;
   flex-shrink: 0;
   user-select: none;
 }
@@ -66,7 +67,7 @@
   min-width: 0;
 }
 .phone-input-field::placeholder {
-  color: #3a3a3a;
+  color: #666666;
   letter-spacing: 1px;
 }
 

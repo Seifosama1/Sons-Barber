@@ -277,13 +277,10 @@ export default function AuthPage() {
         onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px' }}
       >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m5 8 6 6" />
-          <path d="m4 14 6-6 2-3" />
-          <path d="M2 5h12" />
-          <path d="M7 2h1" />
-          <path d="m22 22-5-10-5 10" />
-          <path d="M14 18h6" />
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#e8c96d" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="2" y1="12" x2="22" y2="12" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
         </svg>
         <span>{lang === 'en' ? 'AR' : 'EN'}</span>
       </button>
@@ -473,19 +470,35 @@ export default function AuthPage() {
             <form className="auth-form" onSubmit={handleSignup} noValidate>
               <div className={`field-group ${shakeFields.includes('name') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('fullName')}</label>
-                <input className={`field-input ${shakeFields.includes('name') ? 'input-error' : ''}`}
-                  type="text" placeholder={t('enterName')}
-                  value={signupName} onChange={e => setSignupName(e.target.value)} autoComplete="name" />
+                <div className="input-icon-wrapper">
+                  <span className="field-leading-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  </span>
+                  <input className={`field-input ${shakeFields.includes('name') ? 'input-error' : ''}`}
+                    type="text" placeholder={t('enterName')}
+                    value={signupName} onChange={e => setSignupName(e.target.value)} autoComplete="name" />
+                </div>
+              </div>
+              <div className={`field-group ${shakeFields.includes('email') ? 'field-shake' : ''}`}>
+                <label className="field-label">{t('email')}</label>
+                <div className="input-icon-wrapper">
+                  <span className="field-leading-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                    </svg>
+                  </span>
+                  <input className={`field-input ${shakeFields.includes('email') ? 'input-error' : ''}`}
+                    type="email" placeholder={t('enterEmail')}
+                    value={signupEmail} onChange={e => setSignupEmail(e.target.value)} autoComplete="email" dir="ltr" />
+                </div>
               </div>
               <div className={`field-group ${shakeFields.includes('phone') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('phone')}</label>
                 <PhoneInput value={signupPhone} onChange={setSignupPhone} hasError={shakeFields.includes('phone')} />
-              </div>
-              <div className={`field-group ${shakeFields.includes('email') ? 'field-shake' : ''}`}>
-                <label className="field-label">{t('email')}</label>
-                <input className={`field-input ${shakeFields.includes('email') ? 'input-error' : ''}`}
-                  type="email" placeholder={t('enterEmail')}
-                  value={signupEmail} onChange={e => setSignupEmail(e.target.value)} autoComplete="email" dir="ltr" />
               </div>
               <div className={`field-group ${shakeFields.includes('password') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('password')}</label>
