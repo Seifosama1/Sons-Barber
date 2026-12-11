@@ -99,7 +99,7 @@ export default function AdminPage() {
       <header className={`admin-topbar${hideTopbar ? ' topbar--hidden' : ''}`}>
         <div className="topbar-brand">
           <div className="topbar-logo"><ScissorsIcon /></div>
-          <span className="topbar-name">Sons Barber</span>
+          <span className="topbar-name">Admin Control Panel</span>
         </div>
         <div
           className="topbar-avatar"

@@ -10,16 +10,22 @@ export default function CrewTab() {
   const { askConfirm } = useConfirm()
   const [barbers, setBarbers]   = useState([])
   const [waitingCounts, setWaitingCounts] = useState({})
+  const [weeklyBookingCounts, setWeeklyBookingCounts] = useState({})
   const [loading, setLoading]   = useState(true)
   const [sheet, setSheet]       = useState(null)  // { type: 'edit'|'queue'|'add-barber', ... }
 
   useEffect(() => {
     fetchBarbers()
     fetchWaitingCounts()
+    fetchWeeklyBookingCounts()
   }, [])
 
   useRealtime('waitlist', {}, () => {
     fetchWaitingCounts()
+  })
+
+  useRealtime('appointments', {}, () => {
+    fetchWeeklyBookingCounts()
   })
 
   async function fetchWaitingCounts() {
@@ -32,6 +38,25 @@ export default function CrewTab() {
       counts[row.barber_id] = (counts[row.barber_id] || 0) + 1
     })
     setWaitingCounts(counts)
+  }
+
+  async function fetchWeeklyBookingCounts() {
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    const end = new Date()
+    end.setDate(end.getDate() + 6)
+    end.setHours(23, 59, 59, 999)
+    const { data } = await supabase
+      .from('appointments')
+      .select('barber_id')
+      .in('status', ['confirmed', 'pending'])
+      .gte('scheduled_at', start.toISOString())
+      .lte('scheduled_at', end.toISOString())
+    const counts = {}
+    ;(data || []).forEach(row => {
+      counts[row.barber_id] = (counts[row.barber_id] || 0) + 1
+    })
+    setWeeklyBookingCounts(counts)
   }
 
   useRealtime('profiles', {}, (payload) => {
@@ -83,7 +108,11 @@ export default function CrewTab() {
       </div>
 
       {loading ? (
-        <div className="empty-state"><div className="app-spinner" style={{ width: 32, height: 32 }} /></div>
+        <div className="sk-wrapper" style={{ gap: '0.75rem' }}>
+          {[1, 2, 3].map(i => (
+            <div key={i} className="sk-block" style={{ height: 82, borderRadius: 16 }} />
+          ))}
+        </div>
       ) : barbers.length === 0 ? (
         <div className="empty-state">
           <ScissorsIconLg />
@@ -143,8 +172,11 @@ export default function CrewTab() {
                       <span className="bc-queue-badge">{waitingCounts[b.id]}</span>
                     )}
                   </button>
-                  <button className="bc-action-btn" onClick={() => setSheet({ type: 'schedule', barber: b })}>
-                    الجدول
+                  <button className="bc-action-btn bc-queue-btn" onClick={() => setSheet({ type: 'schedule', barber: b })}>
+                    <span>الجدول</span>
+                    {(weeklyBookingCounts[b.id] || 0) > 0 && (
+                      <span className="bc-queue-badge">{weeklyBookingCounts[b.id]}</span>
+                    )}
                   </button>
                 </div>
               </div>
@@ -1362,13 +1394,12 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
 
   async function fetchClientLoyalty() {
     try {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/profiles?select=total_cuts,loyalty_cuts&id=eq.${entry.client_id}`,
-        { headers: { 'apikey': SERVICE_KEY, 'Authorization': `Bearer ${SERVICE_KEY}` } }
-      )
-      const data = await res.json()
-      const p = Array.isArray(data) ? data[0] : data
-      if (p) {
+      const { data: p, error } = await supabaseAdmin
+        .from('profiles')
+        .select('total_cuts, loyalty_cuts')
+        .eq('id', entry.client_id)
+        .maybeSingle()
+      if (!error && p) {
         setClientLoyalty({
           total_cuts: p.total_cuts || 0,
           loyalty_cuts: p.loyalty_cuts || 0,
@@ -1432,26 +1463,18 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
     // 2. Update loyalty for app clients (full service role read+write)
     if (entry?.client_id) {
       try {
-        // Read current counts via service role to avoid stale anon cache
-        const readRes = await fetch(
-          `${SUPABASE_URL}/rest/v1/profiles?select=total_cuts,loyalty_cuts&id=eq.${entry.client_id}`,
-          { headers: { 'apikey': SERVICE_KEY, 'Authorization': `Bearer ${SERVICE_KEY}` } }
-        )
-        const profiles = await readRes.json()
-        const p = Array.isArray(profiles) ? profiles[0] : profiles
-        if (p) {
+        const { data: p, error: readErr } = await supabaseAdmin
+          .from('profiles')
+          .select('total_cuts, loyalty_cuts')
+          .eq('id', entry.client_id)
+          .maybeSingle()
+        if (!readErr && p) {
           const newTotal   = (p.total_cuts || 0) + 1
           const newLoyalty = newTotal % 10
-          await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${entry.client_id}`, {
-            method: 'PATCH',
-            headers: {
-              'apikey': SERVICE_KEY,
-              'Authorization': `Bearer ${SERVICE_KEY}`,
-              'Content-Type': 'application/json',
-              'Prefer': 'return=minimal',
-            },
-            body: JSON.stringify({ total_cuts: newTotal, loyalty_cuts: newLoyalty }),
-          })
+          await supabaseAdmin
+            .from('profiles')
+            .update({ total_cuts: newTotal, loyalty_cuts: newLoyalty })
+            .eq('id', entry.client_id)
         }
       } catch (e) {
         console.warn('Loyalty update failed:', e)

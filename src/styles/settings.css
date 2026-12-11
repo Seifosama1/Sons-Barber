@@ -200,7 +200,7 @@ html[dir="ltr"] .cs-back-btn svg {
   background: var(--gold, #c9a84c);
   color: #000;
   font-weight: 800;
-  box-shadow: 0 4px 15px rgba(201, 168, 76, 0.25);
+  box-shadow: 0 2px 10px rgba(201, 168, 76, 0.12);
 }
 
 /* Notifications list */

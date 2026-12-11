@@ -301,7 +301,7 @@ export default function ClientProfile({ user, onOpenSettings }) {
         <div className="ch-loyalty-sub">
           {lang === 'ar'
             ? `${loyaltyTarget - loyaltyCuts} قصات أخرى حتى خصمك`
-            : `${loyaltyTarget - loyaltyCuts} more cuts until your discount`}
+            : `${loyaltyTarget - loyaltyCuts} more cuts until your 10% offer`}
         </div>
 
         <div className="ch-loyalty-divider" />

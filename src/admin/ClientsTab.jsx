@@ -26,7 +26,7 @@ export default function ClientsTab() {
     setLoading(true)
     const { data } = await supabase
       .from('profiles')
-      .select('id, name, phone, avatar_url, created_at')
+      .select('id, name, phone, avatar_url, created_at, client_code, loyalty_cuts, total_cuts')
       .eq('role', 'client')
       .order('created_at', { ascending: false })
     // Fetch last-visit data from transactions
@@ -111,7 +111,11 @@ export default function ClientsTab() {
       </div>
 
       {loading ? (
-        <div className="empty-state"><div className="app-spinner" style={{ width: 32, height: 32 }} /></div>
+        <div className="sk-wrapper" style={{ gap: '0.75rem' }}>
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="sk-block" style={{ height: 68, borderRadius: 14 }} />
+          ))}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="empty-state">
           <UsersIconLg />
@@ -246,6 +250,19 @@ function ClientSheet({ client, onClose, onUpdated }) {
         <div className="sheet-field">
           <label className="sheet-label">رقم الهاتف</label>
           <input className="sheet-input" value={client.phone} disabled style={{ opacity: 0.4 }} dir="ltr" />
+        </div>
+        <div className="sheet-field">
+          <label className="sheet-label">كود العميل</label>
+          <input className="sheet-input" value={client.client_code || '—'} disabled style={{ opacity: 0.6 }} dir="ltr" />
+        </div>
+        <div className="sheet-field">
+          <label className="sheet-label">تقدم بطاقة الولاء (السلسلة)</label>
+          <input
+            className="sheet-input"
+            value={`${client.loyalty_cuts ?? 0} / 10 قصات (الإجمالي: ${client.total_cuts ?? 0})`}
+            disabled
+            style={{ opacity: 0.7 }}
+          />
         </div>
         <div className="sheet-field">
           <label className="sheet-label">كلمة المرور الجديدة (اختياري)</label>

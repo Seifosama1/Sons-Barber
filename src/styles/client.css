@@ -345,7 +345,7 @@
   background: var(--gold);
   border-color: var(--gold);
   color: #1a1408;
-  box-shadow: 0 4px 16px rgba(201, 168, 76, 0.28);
+  box-shadow: 0 2px 10px rgba(201, 168, 76, 0.14);
 }
 
 .ch-action-btn.book:active {
@@ -474,7 +474,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  background: rgba(201, 168, 76, 0.82);
+  background: linear-gradient(135deg, #f5c842, #e0b030);
   color: #1a1408;
   font-size: 0.68rem;
   font-weight: 800;
@@ -567,12 +567,13 @@
   height: 60px;
   margin: 0 auto 10px;
   border-radius: 50%;
-  background: #1c1810;
+  background: #222222;
   display: grid;
   place-items: center;
   font-weight: 700;
   font-size: 1.3rem;
-  color: var(--gold);
+  text-transform: uppercase;
+  color: #e8e8e8;
   overflow: visible;
 }
 
@@ -846,6 +847,7 @@
 /* 10 dots row — responsive, never overflow */
 .ch-loyalty-dots {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 0;
@@ -855,7 +857,7 @@
 
 .ch-loyalty-dot {
   flex: 1 1 0;
-  max-width: 36px;
+  max-width: 28px;
   aspect-ratio: 1;
   border-radius: 50%;
   border: 2px solid #333;
@@ -874,8 +876,9 @@
 }
 
 .ch-loyalty-dot.gift svg {
-  width: 65%;
-  height: 65%;
+  display: block;
+  width: 58%;
+  height: 58%;
 }
 
 .ch-loyalty-dot.done {
@@ -884,10 +887,30 @@
   color: #000;
 }
 
+@keyframes gift-glow {
+  0%, 100% {
+    box-shadow: 0 0 4px 0 rgba(245, 200, 66, 0.15);
+  }
+  50% {
+    box-shadow: 0 0 10px 2px rgba(245, 200, 66, 0.32);
+  }
+}
+
 .ch-loyalty-dot.gift {
-  border: 2px dashed var(--gold);
-  background: transparent;
-  color: var(--gold);
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  max-width: 38px;
+  padding: 0;
+  line-height: 0;
+  margin-inline-start: 10px;
+  border: 2px dashed #f5c842;
+  background: rgba(245, 200, 66, 0.14);
+  color: #f5c842;
+}
+
+.ch-loyalty-dot.gift.glow {
+  animation: gift-glow 2.2s ease-in-out infinite;
 }
 
 /* Subtitle */
@@ -2894,7 +2917,7 @@
   touch-action: manipulation;
   font-family: inherit;
   transition: filter 0.15s;
-  box-shadow: 0 4px 16px rgba(201, 168, 76, 0.2);
+  box-shadow: 0 2px 10px rgba(201, 168, 76, 0.12);
   letter-spacing: 0.01em;
   margin-top: 14px;
 }
@@ -3060,7 +3083,7 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: #1c1810;
+  background: #222222;
   display: flex;
   align-items: center;
   justify-content: center;

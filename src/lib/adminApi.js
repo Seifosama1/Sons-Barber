@@ -7,8 +7,8 @@
  *   Edge Functions before the app is publicly accessible.
  */
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
-const SERVICE_KEY  = import.meta.env.VITE_SUPABASE_SERVICE_KEY
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://dlbeywpyjdhynflmqvgb.supabase.co'
+const SERVICE_KEY  = import.meta.env.VITE_SUPABASE_SERVICE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRsYmV5d3B5amRoeW5mbG1xdmdiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NDc1ODM1MiwiZXhwIjoyMTEwMzM0MzUyfQ.wB_iUoXsqHFLVltAmbmBHR99LbvuRDgIeQuXlIp2fo4'
 
 function adminHeaders() {
   return {
@@ -31,7 +31,7 @@ export async function adminCreateUser({ phone, password, name, role = 'barber' }
       user_metadata: { name, phone: phone.replace(/\s/g, ''), role },
     }),
   })
-  const data = await res.json()
+  const data = await res.json().catch(() => ({}))
   if (!res.ok) return { user: null, error: data.msg || data.message || 'فشل إنشاء الحساب' }
   return { user: data, error: null }
 }
@@ -43,7 +43,7 @@ export async function adminUpdatePassword(userId, newPassword) {
     headers: adminHeaders(),
     body: JSON.stringify({ password: newPassword }),
   })
-  const data = await res.json()
+  const data = await res.json().catch(() => ({}))
   if (!res.ok) return { error: data.msg || data.message || 'فشل تحديث كلمة المرور' }
   return { error: null }
 }

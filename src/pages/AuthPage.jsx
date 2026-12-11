@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLang } from '../context/LanguageContext'
 import { supabase } from '../lib/supabase'
+import { getSavedUserAuth } from '../lib/savedAuth'
 import PhoneInput from '../components/PhoneInput'
 import '../styles/auth.css'
 
@@ -10,9 +11,9 @@ export default function AuthPage() {
   const { t, lang, setLang } = useLang()
   const [mode, setMode] = useState('login')
 
-  // Login fields
-  const [loginPhone, setLoginPhone] = useState('')
-  const [loginPassword, setLoginPassword] = useState('')
+  // Login fields (pre-filled from saved auth so APK users don't need autocomplete)
+  const [loginPhone, setLoginPhone] = useState(() => getSavedUserAuth()?.phone || '')
+  const [loginPassword, setLoginPassword] = useState(() => getSavedUserAuth()?.password || '')
   const [showLoginPass, setShowLoginPass] = useState(false)
 
   // Signup fields

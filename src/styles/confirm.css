@@ -142,7 +142,7 @@
   background: linear-gradient(135deg, #e8c96d 0%, #c9a84c 100%);
   color: #000000;
   font-weight: 800;
-  box-shadow: 0 4px 15px rgba(201, 168, 76, 0.35);
+  box-shadow: 0 2px 10px rgba(201, 168, 76, 0.15);
 }
 
 .confirm-btn.confirm-gold:hover {

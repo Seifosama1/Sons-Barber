@@ -92,8 +92,10 @@ export default function ServicesSection() {
       </div>
 
       {loading ? (
-        <div style={{ display:'flex', justifyContent:'center', padding:'1rem' }}>
-          <div className="app-spinner" style={{ width:28, height:28 }} />
+        <div className="sk-wrapper" style={{ gap: '0.75rem' }}>
+          {[1, 2].map(i => (
+            <div key={i} className="sk-block" style={{ height: 76, borderRadius: 14 }} />
+          ))}
         </div>
       ) : services.length === 0 ? (
         <div className="req-empty"><ScissorsIcon /><span>لا توجد خدمات — أضف أول خدمة</span></div>

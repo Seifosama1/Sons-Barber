@@ -1,6 +1,12 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { checkAuthRateLimit } from '../lib/rateLimit'
+import {
+  saveUserAuth,
+  getSavedUserAuth,
+  isAutoLoginEnabled,
+  setAutoLoginEnabled,
+} from '../lib/savedAuth'
 
 // Admin is identified by phone number — not a separate Supabase role in auth
 const ADMIN_PHONE = '01288894721'
@@ -68,7 +74,16 @@ export function AuthProvider({ children }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
         fetchProfile(session.user.id)
+      } else if (isAutoLoginEnabled()) {
+        const saved = getSavedUserAuth()
+        if (saved?.phone && saved?.password) {
+          login(saved.phone, saved.password)
+        } else {
+          setUser(null)
+          setLoading(false)
+        }
       } else {
+        setUser(null)
         setLoading(false)
       }
     }).catch(() => {
@@ -112,7 +127,20 @@ export function AuthProvider({ children }) {
         }
       })
       .subscribe()
-    return () => supabase.removeChannel(channel)
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchProfile(user.id)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+
+    return () => {
+      supabase.removeChannel(channel)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
   }, [user?.id])
 
   async function fetchProfile(userId) {
@@ -124,12 +152,20 @@ export function AuthProvider({ children }) {
         .single()
 
       if (data) {
+        const resolvedRole = data.role || (data.phone === ADMIN_PHONE ? 'admin' : 'client')
+        if (getSavedUserAuth()) {
+          saveUserAuth({
+            role: resolvedRole,
+            name: data.name || 'عميل',
+            email: data.email || '',
+          })
+        }
         setUser({
           id:           data.id,
           name:         data.name || 'عميل',
           phone:        data.phone,
           email:        data.email || '',
-          role:         data.role || (data.phone === ADMIN_PHONE ? 'admin' : 'client'),
+          role:         resolvedRole,
           avatar_url:   data.avatar_url,
           avatarUrl:    data.avatar_url,
           bio:          data.bio,
@@ -188,6 +224,9 @@ export function AuthProvider({ children }) {
       setLoading(false)
       return false
     }
+
+    // Save credentials globally from first login for all roles (client, barber, admin)
+    saveUserAuth({ phone: cleanPhone, password })
 
     if (authData?.user) {
       await fetchProfile(authData.user.id)
@@ -289,6 +328,9 @@ export function AuthProvider({ children }) {
       }
       return false
     }
+    if (getSavedUserAuth()) {
+      saveUserAuth({ password: newPassword })
+    }
     const targetEmail = (email || data?.user?.email || '').trim().toLowerCase()
     if (targetEmail) {
       const { error: signInErr } = await supabase.auth.signInWithPassword({
@@ -303,6 +345,7 @@ export function AuthProvider({ children }) {
   }
 
   async function logout() {
+    setAutoLoginEnabled(false)
     await supabase.auth.signOut()
     setUser(null)
     setError('')
@@ -316,5 +359,5 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
-  return useContext(AuthContext)
+  return useContext(AuthContext) || { user: null, loading: true }
 }

@@ -71,9 +71,9 @@ export default function DashTab({ user, onNavigateTab }) {
 
     const pollId = setInterval(() => {
       if (document.visibilityState === 'hidden') return
-      fetchRequests()
+      fetchRequests({ silent: true })
       fetchStats()
-    }, 10000)
+    }, 30000)
     return () => clearInterval(pollId)
   }, [])
 
@@ -159,13 +159,20 @@ export default function DashTab({ user, onNavigateTab }) {
       supabase.from('appointments').select('id',{count:'exact',head:true}).eq('status','pending'),
       supabase.from('transactions').select('id',{count:'exact',head:true}).gte('created_at',todayStart.toISOString()).lte('created_at',todayEnd.toISOString()),
     ])
-    setStats({ 
-      today: todayRes.count||0, 
-      week: weekRes.count||0, 
+    const next = {
+      today: todayRes.count || 0,
+      week: weekRes.count || 0,
       todayHaircuts: transactionsRes?.count || 0,
-      clients: clientsRes.count||0, 
-      pending: pendingRes.count||0 
-    })
+      clients: clientsRes.count || 0,
+      pending: pendingRes.count || 0,
+    }
+    setStats(prev => (
+      prev.today === next.today &&
+      prev.week === next.week &&
+      prev.todayHaircuts === next.todayHaircuts &&
+      prev.clients === next.clients &&
+      prev.pending === next.pending
+    ) ? prev : next)
   }
 
   async function fetchShopSettings() {
@@ -173,16 +180,16 @@ export default function DashTab({ user, onNavigateTab }) {
     if (data) setShopSettings({ is_open: data.is_open, open_time: data.open_time?.slice(0,5) || '09:00', close_time: data.close_time?.slice(0,5) || '22:00' })
   }
 
-  async function fetchRequests() {
-    setLoadingReq(true)
+  async function fetchRequests({ silent = false } = {}) {
+    if (!silent) setLoadingReq(true)
     const { data } = await supabase
       .from('appointments')
       .select('id, client_id, scheduled_at, rescheduled_at, reschedule_pending, rescheduled_by, status, instapay_image_url, deposit_amount, notes, client:client_id(id, name, phone), services(name), barber:barber_id(name)')
       .or('status.eq.pending,reschedule_pending.eq.true')
       .order('created_at', { ascending: false })
     const sorted = (data || []).sort((a, b) => (b.reschedule_pending ? 1 : 0) - (a.reschedule_pending ? 1 : 0))
-    setRequests(sorted)
-    setLoadingReq(false)
+    setRequests(prev => JSON.stringify(prev) === JSON.stringify(sorted) ? prev : sorted)
+    if (!silent) setLoadingReq(false)
   }
 
   async function handleRescheduleAction(req, approved) {

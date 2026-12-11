@@ -610,7 +610,7 @@ export default function ClientHome({ user, onNavigateTab }) {
             const done = i < loyaltyCuts
             const isGift = i === loyaltyTarget - 1
             return (
-              <div key={i} className={`ch-loyalty-dot ${done ? 'done' : ''} ${isGift && !done ? 'gift' : ''}`}>
+              <div key={i} className={`ch-loyalty-dot ${done ? 'done' : ''} ${isGift && !done ? 'gift' : ''} ${isGift && !done && loyaltyCuts === loyaltyTarget - 1 ? 'glow' : ''}`}>
                 {done ? (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12"/>
@@ -632,7 +632,7 @@ export default function ClientHome({ user, onNavigateTab }) {
         <div className="ch-loyalty-sub">
           {lang === 'ar'
             ? `${loyaltyTarget - loyaltyCuts} قصات أخرى حتى خصمك`
-            : `${loyaltyTarget - loyaltyCuts} more cuts until your discount`}
+            : `${loyaltyTarget - loyaltyCuts} more cuts until your 10% offer`}
         </div>
 
         {/* Divider */}
