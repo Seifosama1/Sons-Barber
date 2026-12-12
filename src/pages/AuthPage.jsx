@@ -6,6 +6,9 @@ import { getSavedUserAuth } from '../lib/savedAuth'
 import PhoneInput from '../components/PhoneInput'
 import '../styles/auth.css'
 
+// Disabled until a WhatsApp Business account is configured
+const ENABLE_WHATSAPP_SIGNUP_OTP = false
+
 export default function AuthPage() {
   const { login, signup, sendResetCode, verifyResetCode, updatePassword, error, setError } = useAuth()
   const { t, lang, setLang } = useLang()
@@ -102,6 +105,21 @@ export default function AuthPage() {
     if (signupPassword.length < 6)        { setLocalError(t('errMinPass'));    triggerShake(['password']); return }
     if (signupPassword !== signupConfirm) { setLocalError(t('errPassMatch'));  triggerShake(['confirm']); return }
     setSubmitting(true)
+    if (!ENABLE_WHATSAPP_SIGNUP_OTP) {
+      const ok = await signup({
+        name: signupName.trim(),
+        phone: signupPhone,
+        email: signupEmail.trim(),
+        password: signupPassword,
+      })
+      if (ok) {
+        setLang('en')
+      } else {
+        triggerShake(['phone', 'email'])
+        setSubmitting(false)
+      }
+      return
+    }
     try {
       const { data, error: fnErr } = await supabase.functions.invoke('send-otp', {
         body: { phone: signupPhone },
@@ -426,7 +444,7 @@ export default function AuthPage() {
             </div>
           )}
 
-          {mode === 'signup' && signupStep === 'otp' && (
+          {ENABLE_WHATSAPP_SIGNUP_OTP && mode === 'signup' && signupStep === 'otp' && (
             <form className="auth-form" onSubmit={handleVerifySignupOtp} noValidate>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <button type="button" className="link-btn" onClick={() => setSignupStep('form')}>
@@ -467,7 +485,7 @@ export default function AuthPage() {
             </form>
           )}
 
-          {mode === 'signup' && signupStep === 'form' && (
+          {(mode === 'signup' && (!ENABLE_WHATSAPP_SIGNUP_OTP || signupStep === 'form')) && (
             <form className="auth-form" onSubmit={handleSignup} noValidate>
               <div className={`field-group ${shakeFields.includes('name') ? 'field-shake' : ''}`}>
                 <label className="field-label">{t('fullName')}</label>
