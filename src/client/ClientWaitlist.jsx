@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
-import { serviceInsert } from '../lib/serviceDb'
+import { serviceInsert, serviceSelect } from '../lib/serviceDb'
 import { barberQueueJoinText } from '../lib/notifText'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
