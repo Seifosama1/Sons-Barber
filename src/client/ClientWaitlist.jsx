@@ -38,11 +38,7 @@ export default function ClientWaitlist({ user }) {
     setBarbers(barberData)
 
     const [{ data: allWaiting }, { data: myEntries }] = await Promise.all([
-      supabase
-        .from('waitlist')
-        .select('id, barber_id, client_id, joined_at')
-        .eq('status', 'waiting')
-        .order('joined_at', { ascending: true }),
+      serviceSelect('waitlist?select=id,barber_id,client_id,joined_at&status=eq.waiting&order=joined_at.asc'),
       supabase
         .from('waitlist')
         .select('id, barber_id, status, joined_at')
@@ -131,16 +127,14 @@ export default function ClientWaitlist({ user }) {
       return
     }
 
-    // Fetch exact count of other waiting clients for this barber
-    const { count: waitingCount } = await supabase
-      .from('waitlist')
-      .select('id', { count: 'exact', head: true })
-      .eq('barber_id', barber.id)
-      .eq('status', 'waiting')
-      .neq('client_id', user.id)
+    // Fetch exact count of other waiting clients for this barber (bypass RLS via serviceSelect)
+    const { data: waitingRows } = await serviceSelect(
+      `waitlist?select=id,client_id&barber_id=eq.${encodeURIComponent(barber.id)}&status=eq.waiting`
+    )
+    const waitingCount = (waitingRows || []).filter(r => r.client_id !== user.id).length
 
     // Notify the barber via the existing native notification system (non-blocking)
-    barberQueueJoinText(barber.id, user.name, waitingCount ?? info.waiting)
+    barberQueueJoinText(barber.id, user.name, waitingCount)
       .then(({ title, body }) =>
         serviceInsert('notifications', {
           target_user_id: barber.id,
