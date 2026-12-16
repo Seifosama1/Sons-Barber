@@ -5,6 +5,7 @@ import { notifyRescheduleRequest } from '../lib/usePushNotifications'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
 import { isShopCurrentlyOpen } from '../lib/shopHours'
+import { formatApptServices } from '../lib/bookingDisplay'
 import BookingSheet from './BookingSheet'
 import Toast from '../components/Toast'
 import { ClientHomeSkeleton } from '../components/ClientSkeletons'
@@ -344,7 +345,7 @@ export default function ClientHome({ user, onNavigateTab }) {
               {apptCountdown && <div className="ch-next-appt-countdown">{apptCountdown}</div>}
             </div>
             <div className="ch-next-appt-barber">
-              {nextAppt.services?.name} {lang === 'ar' ? 'مع' : 'with'} {nextAppt.barber?.name}
+              {formatApptServices(nextAppt)} {lang === 'ar' ? 'مع' : 'with'} {nextAppt.barber?.name}
             </div>
             {nextAppt.reschedule_pending ? (
               <div style={{ marginTop: '0.65rem', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0.35rem 0.85rem', borderRadius: 999, background: 'rgba(201,168,76,0.15)', border: '1px solid rgba(201,168,76,0.45)', color: 'var(--gold, #c9a84c)', fontSize: '0.78rem', fontWeight: 700 }}>
@@ -425,7 +426,7 @@ export default function ClientHome({ user, onNavigateTab }) {
                 <div className="ch-quick-row-text">
                   <span className="ch-quick-row-title">{lang === 'ar' ? 'احجز نفس الخدمة' : 'Book the same again'}</span>
                   <span className="ch-quick-row-sub">
-                    {recentSessions[0]?.services?.name || ''}{recentSessions[0]?.barber?.name ? ` · ${recentSessions[0].barber.name}` : ''}
+                    {formatApptServices(recentSessions[0])}{recentSessions[0]?.barber?.name ? ` · ${recentSessions[0].barber.name}` : ''}
                   </span>
                 </div>
               </div>
@@ -761,8 +762,8 @@ export default function ClientHome({ user, onNavigateTab }) {
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.65, marginBottom: '1.5rem' }}>
               {lang === 'ar'
-                ? `موعدك لـ ${nextAppt.services?.name} مع ${nextAppt.barber?.name}، ${formatApptTime(nextAppt.scheduled_at)}، سيتم إلغاؤه. لا يمكن التراجع عن ذلك.`
-                : `Your appointment for ${nextAppt.services?.name} with ${nextAppt.barber?.name}, ${formatApptTime(nextAppt.scheduled_at)}, will be cancelled. This can't be undone.`}
+                ? `موعدك لـ ${formatApptServices(nextAppt)} مع ${nextAppt.barber?.name}، ${formatApptTime(nextAppt.scheduled_at)}، سيتم إلغاؤه. لا يمكن التراجع عن ذلك.`
+                : `Your appointment for ${formatApptServices(nextAppt)} with ${nextAppt.barber?.name}, ${formatApptTime(nextAppt.scheduled_at)}, will be cancelled. This can't be undone.`}
             </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <button onClick={() => setShowCancelConfirm(false)} style={{ flex: 1, padding: '0.85rem', borderRadius: 14, background: '#1a1a1a', border: '1px solid #2a2a2a', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -912,7 +913,7 @@ function HomeRescheduleSheet({ appt, user, lang, onClose, onRescheduled }) {
       barberId:      appt.barber_id,
       appointmentId: appt.id,
       adminLang:     adminProfile?.lang || 'ar',
-      barberLang:    barberProfile?.lang || 'ar',
+      barberLang:    'en',
     })
 
     setSaving(false)
@@ -930,7 +931,7 @@ function HomeRescheduleSheet({ appt, user, lang, onClose, onRescheduled }) {
         </div>
 
         <div style={{ background: '#161616', border: '1px solid #2a2a2a', borderRadius: 14, padding: '0.85rem 1rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{appt.services?.name} with {appt.barber?.name}</span>
+          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{formatApptServices(appt)} with {appt.barber?.name}</span>
         </div>
 
         <div style={{ marginBottom: '1rem' }}>

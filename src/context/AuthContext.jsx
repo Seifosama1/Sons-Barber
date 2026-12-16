@@ -166,6 +166,7 @@ export function AuthProvider({ children }) {
           phone:        data.phone,
           email:        data.email || '',
           role:         resolvedRole,
+          is_admin_barber: Boolean(data.is_admin_barber),
           avatar_url:   data.avatar_url,
           avatarUrl:    data.avatar_url,
           bio:          data.bio,
@@ -346,7 +347,7 @@ export function AuthProvider({ children }) {
 
   async function logout() {
     setAutoLoginEnabled(false)
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     setUser(null)
     setError('')
   }

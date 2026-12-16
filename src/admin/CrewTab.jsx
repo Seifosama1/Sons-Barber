@@ -5,9 +5,13 @@ import { queueTurnText, ratingRequestText } from '../lib/notifText'
 import { useRealtime } from '../lib/useRealtime'
 import { serviceInsert, serviceSelect, serviceUpdate } from '../lib/serviceDb'
 import { useConfirm } from '../context/ConfirmContext'
+import { useLang } from '../context/LanguageContext'
+import BarberQueueTab from '../barber/BarberQueueTab'
 
 export default function CrewTab() {
   const { askConfirm } = useConfirm()
+  const { lang } = useLang()
+  const isAr = lang === 'ar'
   const [barbers, setBarbers]   = useState([])
   const [waitingCounts, setWaitingCounts] = useState({})
   const [weeklyBookingCounts, setWeeklyBookingCounts] = useState({})
@@ -81,7 +85,7 @@ export default function CrewTab() {
   async function handleDelete(barber) {
     const confirmed = await askConfirm({
       title: 'حذف الحلاق',
-      message: `هل أنت متأكد من حذف الحلاق "${barber.name}"؟\nلا يمكن التراجع عن هذه الخطوة.`,
+      message: `هل أنت PMتأكد PMن حذف الحلاق "${barber.name}"؟\nلا يمكن التراجع عن هذه الخطوة.`,
       confirmText: 'نعم، حذف الحلاق',
       cancelText: 'إلغاء',
       type: 'danger',
@@ -99,11 +103,11 @@ export default function CrewTab() {
   }
 
   return (
-    <div className="crew-page">
+    <div className="crew-page" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="page-header">
-        <h2 className="page-title">الفريق</h2>
+        <h2 className="page-title">{isAr ? 'الفريق' : 'Crew'}</h2>
         <button className="add-btn" onClick={() => setSheet({ type: 'add-barber' })}>
-          <PlusIcon /> إضافة حلاق
+          <PlusIcon /> {isAr ? 'إضافة حلاق' : 'Add Barber'}
         </button>
       </div>
 
@@ -116,18 +120,19 @@ export default function CrewTab() {
       ) : barbers.length === 0 ? (
         <div className="empty-state">
           <ScissorsIconLg />
-          <p>لا يوجد حلاقون بعد<br />ابدأ بإضافة أول فرد في الفريق</p>
+          <p>{isAr ? <>لا يوجد حلاقون بعد<br />ابدأ بإضافة أول فرد في الفريق</> : <>No barbers yet<br />Start by adding your first crew member</>}</p>
         </div>
       ) : (
         <>
           {barbers.map(b => {
             const isCutting = !!b.on_seat_client_id
             return (
-              <div className="bc-card" key={b.id}>
-                {/* Three-dot menu */}
-                <button className="bc-menu-btn" onClick={() => setSheet({ type: 'edit', barber: b })}>
-                  <DotsIcon />
-                </button>
+              <div
+                className="bc-card"
+                key={b.id}
+                onClick={() => setSheet({ type: 'edit', barber: b })}
+                style={{ cursor: 'pointer' }}
+              >
 
                 {/* Top row: info + avatar */}
                 <div className="bc-top">
@@ -139,15 +144,17 @@ export default function CrewTab() {
                       <span className="bc-rating-val">{(b.rating_avg || 0).toFixed(1)}</span>
                     </div>
                   </div>
-                  <div className={`bc-avatar ${isCutting ? 'cutting' : ''}`} style={{ overflow: 'hidden' }}>
-                    {b.avatar_url ? (
-                      <img src={b.avatar_url} alt={b.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      b.name[0]
-                    )}
+                  <div style={{ position: 'relative', flexShrink: 0 }}>
+                    <div className={`bc-avatar ${isCutting ? 'cutting' : ''}`} style={{ overflow: 'hidden' }}>
+                      {b.avatar_url ? (
+                        <img src={b.avatar_url} alt={b.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        b.name[0]
+                      )}
+                    </div>
                     <span className={`bc-online-dot ${b.is_active ? 'on' : 'off'}`} />
                     {(waitingCounts[b.id] || 0) > 0 && (
-                      <span className="bc-waitlist-dot" title={`${waitingCounts[b.id]} في قائمة الانتظار`}>
+                      <span className="bc-waitlist-dot" title={`${waitingCounts[b.id]} in waitlist`}>
                         {waitingCounts[b.id]}
                       </span>
                     )}
@@ -157,23 +164,23 @@ export default function CrewTab() {
                 {/* Status chips row */}
                 <div className="bc-chips">
                   <span className={`bc-status-chip ${isCutting ? 'cutting' : b.is_active ? 'available' : 'resting'}`}>
-                    {isCutting ? 'يقص الآن' : b.is_active ? 'متاح' : 'في استراحة'}
+                    {isCutting ? (isAr ? 'يقص الآن' : 'Cutting Now') : b.is_active ? (isAr ? 'متاح' : 'Available') : (isAr ? 'في استراحة' : 'On Break')}
                   </span>
                   <span className="bc-cuts-chip">
-                    <TodayCutsCount barberId={b.id} />
+                    <TodayCutsCount barberId={b.id} isAr={isAr} />
                   </span>
                 </div>
 
                 {/* Action buttons */}
-                <div className="bc-actions">
-                  <button className="bc-action-btn bc-queue-btn" onClick={() => setSheet({ type: 'queue', barber: b })}>
-                    <span>الطابور</span>
+                <div className="bc-actions" onClick={(e) => e.stopPropagation()}>
+                  <button className="bc-action-btn bc-queue-btn" style={{ whiteSpace: 'nowrap' }} onClick={() => setSheet({ type: 'queue', barber: b })}>
+                    <span>{isAr ? 'الطابور' : 'Queue'}</span>
                     {(waitingCounts[b.id] || 0) > 0 && (
                       <span className="bc-queue-badge">{waitingCounts[b.id]}</span>
                     )}
                   </button>
-                  <button className="bc-action-btn bc-queue-btn" onClick={() => setSheet({ type: 'schedule', barber: b })}>
-                    <span>الجدول</span>
+                  <button className="bc-action-btn bc-queue-btn" style={{ whiteSpace: 'nowrap' }} onClick={() => setSheet({ type: 'schedule', barber: b })}>
+                    <span>{isAr ? 'الجدول' : 'Schedule'}</span>
                     {(weeklyBookingCounts[b.id] || 0) > 0 && (
                       <span className="bc-queue-badge">{weeklyBookingCounts[b.id]}</span>
                     )}
@@ -182,7 +189,7 @@ export default function CrewTab() {
               </div>
             )
           })}
-          <p className="crew-hint">الحذف والتعليق من القائمة ... بعد تأكيد</p>
+          <p className="crew-hint">{isAr ? 'الحذف والتعليق PMن القائمة ... بعد تأكيد' : 'Delete & suspend from the ... menu after confirmation'}</p>
         </>
       )}
 
@@ -196,7 +203,24 @@ export default function CrewTab() {
 
       {/* Live queue sheet */}
       {sheet?.type === 'queue' && (
-        <LiveQueueSheet barber={sheet.barber} onClose={() => setSheet(null)} />
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setSheet(null)}>
+          <div className="modal-sheet" dir="ltr" style={{ maxHeight: '92vh', overflowY: 'auto' }}>
+            <div className="sheet-handle" />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+              <span style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text)' }}>
+                {sheet.barber?.name} — Live Queue
+              </span>
+              <button
+                type="button"
+                onClick={() => setSheet(null)}
+                style={{ background: 'none', border: 'none', color: '#888', fontSize: '1.2rem', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+            <BarberQueueTab user={sheet.barber} />
+          </div>
+        </div>
       )}
 
       {sheet?.type === 'schedule' && (
@@ -207,7 +231,7 @@ export default function CrewTab() {
 }
 
 /* ── Today's cut count chip ── */
-function TodayCutsCount({ barberId }) {
+function TodayCutsCount({ barberId, isAr }) {
   const [count, setCount] = useState('...')
   useEffect(() => {
     const start = new Date(); start.setHours(0,0,0,0)
@@ -219,13 +243,13 @@ function TodayCutsCount({ barberId }) {
       .lte('created_at', end.toISOString())
       .then(({ count: c }) => setCount(c || 0))
   }, [barberId])
-  return <span>قصات اليوم: {count}</span>
+  return <span>{isAr ? `قصات اليوم: ${count}` : `Today's Cuts: ${count}`}</span>
 }
 
 /* ── Schedule Sheet ── */
 function ScheduleSheet({ barber, onClose }) {
-  const DAYS_AR   = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
-  const MONTHS_AR = ['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+  const DAYS_AR   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+  const MONTHS_AR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
   const [days] = useState(() => Array.from({length:7},(_,i)=>{ const d=new Date(); d.setDate(d.getDate()+i); return d }))
   const [selDay, setSelDay]   = useState(days[0])
@@ -279,7 +303,7 @@ function ScheduleSheet({ barber, onClose }) {
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0 0.75rem', flexShrink: 0 }}>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.1rem', padding: 4 }}>✕</button>
-          <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>جدول الأسبوع</span>
+          <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>Weekly Schedule</span>
           <div style={{ width: 28 }} />
         </div>
 
@@ -304,7 +328,7 @@ function ScheduleSheet({ barber, onClose }) {
         {/* Day header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0', flexShrink: 0 }}>
           <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            {appts.length} حجوزات · {totalRevenue} ج
+            {appts.length} bookings · {totalRevenue} EGP
           </span>
           <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text)' }}>{selDateLabel}</span>
         </div>
@@ -318,7 +342,7 @@ function ScheduleSheet({ barber, onClose }) {
           ) : (
             HOURS.map(h => {
               const appt = getApptAtHour(h)
-              const timeLabel = h < 12 ? `${h} ص` : h === 12 ? '12 م' : `${h-12} م`
+              const timeLabel = h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h-12} PM`
               return (
                 <div key={h} style={{
                   display: 'flex', alignItems: 'center',
@@ -350,7 +374,7 @@ function ScheduleSheet({ barber, onClose }) {
                       <div style={{ flex: 1, textAlign: 'right', paddingRight: 6 }}>
                         <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text)' }}>{appt.client?.name || 'عميل'}</div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 1 }}>
-                          {appt.services?.name || 'خدمة'} · {appt.deposit_amount || 0} ج · {appt.services?.duration || 30} د
+                          {appt.services?.name || 'خدمة'} · {appt.deposit_amount || 0} EGP · {appt.services?.duration || 30} min
                         </div>
                       </div>
                     </div>
@@ -359,7 +383,7 @@ function ScheduleSheet({ barber, onClose }) {
                       onClick={() => setShowAdd({ hour: h, minute: 0 })}
                       style={{ flex: 1, background: 'none', border: 'none', textAlign: 'right', color: 'var(--text-muted)', fontSize: '0.8rem', cursor: 'pointer', padding: '0.5rem 0.25rem', display: 'flex', alignItems: 'center', gap: 4 }}
                     >
-                      <span style={{ fontSize: '0.9rem', color: '#333' }}>+</span> اضغط للحجز
+                      <span style={{ fontSize: '0.9rem', color: '#333' }}>+</span> Tap to book
                     </button>
                   )}
                 </div>
@@ -388,9 +412,9 @@ function ScheduleSheet({ barber, onClose }) {
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
               سيتم حذف حجز <strong style={{ color: 'var(--text)' }}>{delAppt.client?.name}</strong> الساعة{' '}
               <strong style={{ color: 'var(--text)' }}>
-                {(() => { const h = new Date(delAppt.scheduled_at).getHours(); return h < 12 ? `${h} ص` : h === 12 ? '12 م' : `${h-12} م` })()}
+                {(() => { const h = new Date(delAppt.scheduled_at).getHours(); return h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h-12} PM` })()}
               </strong>
-              {' '}({delAppt.services?.name}) مع{' '}
+              {' '}({delAppt.services?.name}) PMع{' '}
               <strong style={{ color: 'var(--text)' }}>{barber.name}</strong> نهائياً
             </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
@@ -421,8 +445,8 @@ function ScheduleSheet({ barber, onClose }) {
 
 /* ── Add / Edit Appointment Sheet ── */
 function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
-  const DAYS_AR   = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
-  const MONTHS_AR = ['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+  const DAYS_AR   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+  const MONTHS_AR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
   const [clients,  setClients]  = useState([])
   const [services, setServices] = useState([])
@@ -469,7 +493,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
   }
 
   async function handleSave() {
-    if (!selClient) { setError('اختر العميل'); return }
+    if (!selClient) { setError('Select a client'); return }
     if (!selService) { setError('اختر الخدمة'); return }
     setError('')
     setSaving(true)
@@ -499,7 +523,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
   }
 
   const timeLabel = (h, m) => {
-    const suffix = h < 12 ? 'ص' : h === 12 ? 'م' : 'م'
+    const suffix = h < 12 ? 'AM' : 'PM'
     const display = h <= 12 ? h : h - 12
     return `${display}:${String(m).padStart(2,'0')} ${suffix}`
   }
@@ -515,7 +539,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--bg-card2)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem' }}>✕</button>
-          <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>{isEdit ? 'تعديل الحجز' : 'حجز جديد'}</span>
+          <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>{isEdit ? 'Edit Booking' : 'New Booking'}</span>
           <div style={{ width: 30 }} />
         </div>
 
@@ -523,7 +547,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
 
         {/* Client picker */}
         <div style={{ marginBottom: '1rem' }}>
-          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>العميل</label>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'left' }}>Client</label>
           <div style={{ position: 'relative' }}>
             <div
               onClick={() => setShowClientDrop(v => !v)}
@@ -537,7 +561,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
                   <span style={{ fontWeight: 600, color: 'var(--text)' }}>{selClient.name}</span>
                 </div>
               ) : (
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>اختر عميلاً...</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Select a client...</span>
               )}
               <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>▼</span>
             </div>
@@ -547,7 +571,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
                   <input
                     value={clientSearch}
                     onChange={e => setClientSearch(e.target.value)}
-                    placeholder="بحث..."
+                    placeholder="Search..."
                     style={{ width: '100%', background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.5rem 0.75rem', color: 'var(--text)', fontSize: '0.85rem', boxSizing: 'border-box' }}
                     autoFocus
                   />
@@ -571,7 +595,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
 
         {/* Barber display (fixed) */}
         <div style={{ marginBottom: '1rem' }}>
-          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>الحلاق</label>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>Barber</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="barber-chip active">{barber.name} ✓</button>
           </div>
@@ -579,7 +603,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
 
         {/* Day display */}
         <div style={{ marginBottom: '1rem' }}>
-          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>اليوم</label>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>Day</label>
           <div style={{ padding: '0.65rem 1rem', background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: 12, fontSize: '0.88rem', color: 'var(--text)', textAlign: 'right' }}>
             {dateLabel}
           </div>
@@ -587,7 +611,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
 
         {/* Time grid */}
         <div style={{ marginBottom: '1rem' }}>
-          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>الوقت</label>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'left' }}>Time</label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
             {TIME_SLOTS.map(({h, m}) => {
               const isSel = h === selHour && m === selMin
@@ -603,7 +627,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
 
         {/* Service picker */}
         <div style={{ marginBottom: '1.25rem' }}>
-          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>الخدمة</label>
+          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6, textAlign: 'right' }}>Service</label>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {services.map(s => {
               const isSel = selService?.id === s.id
@@ -621,9 +645,9 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
         {/* Summary row */}
         {selClient && selService && (
           <div style={{ background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: 12, padding: '0.75rem 1rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--gold)' }}>{selService.price} ج</span>
+            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--gold)' }}>{selService.price} EGP</span>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              {DAYS_AR[selDay.getDay()]} {selDay.getDate()} {MONTHS_AR[selDay.getMonth()]} · {timeLabel(selHour, selMin)} · {selService.duration || 30} د
+              {DAYS_AR[selDay.getDay()]} {selDay.getDate()} {MONTHS_AR[selDay.getMonth()]} · {timeLabel(selHour, selMin)} · {selService.duration || 30} min
             </span>
           </div>
         )}
@@ -634,7 +658,7 @@ function AddAppointmentSheet({ barber, prefill, selDay, onClose, onSaved }) {
             إلغاء
           </button>
           <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: '0.85rem', borderRadius: 12, background: 'linear-gradient(135deg, var(--gold), var(--gold-light))', border: 'none', color: '#000', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {saving ? <span className="app-spinner" style={{ width: 18, height: 18, borderTopColor: '#000' }} /> : 'حفظ الحجز'}
+            {saving ? <span className="app-spinner" style={{ width: 18, height: 18, borderTopColor: '#000' }} /> : 'Save Booking'}
           </button>
         </div>
       </div>
@@ -749,8 +773,8 @@ function LiveQueueSheet({ barber, onClose }) {
 
     const clientName = entry.client?.name || entry.walk_in_name || 'العميل'
     const ok = await askConfirm({
-      title: 'إزالة من قائمة الانتظار',
-      message: `هل أنت متأكد من حذف ${clientName} من قائمة الانتظار؟`,
+      title: 'إزالة PMن Waiting List',
+      message: `هل أنت PMتأكد PMن حذف ${clientName} PMن Waiting List؟`,
       confirmText: 'نعم، إزالة',
       cancelText: 'إلغاء',
       type: 'danger',
@@ -959,13 +983,13 @@ function LiveQueueSheet({ barber, onClose }) {
               </div>
               <div>
                 <div className="lq-head-name">{barber.name}</div>
-                <div className="lq-head-sub">الطابور المباشر</div>
+                <div className="lq-head-sub">Live Queue</div>
               </div>
             </div>
             {chairEntry ? (
               <span className="lq-tag cutting">يقص الآن</span>
             ) : (
-              <span className="lq-tag onway">متاح</span>
+              <span className="lq-tag onway">Available</span>
             )}
           </div>
 
@@ -974,7 +998,7 @@ function LiveQueueSheet({ barber, onClose }) {
             <div className="lq-slot-hdr">
               <div className="lq-slot-title">
                 <span className="lq-slot-num">1</span>
-                <span>على الكرسي</span>
+                <span>On Chair</span>
               </div>
               <span className="lq-slot-badge">{chairEntry ? 1 : 0}</span>
             </div>
@@ -995,11 +1019,11 @@ function LiveQueueSheet({ barber, onClose }) {
                     <div className="lq-cust-meta">
                       <div className="lq-cust-name">{displayName(chairEntry)}</div>
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                        <span className="lq-tag cutting">على الكرسي</span>
+                        <span className="lq-tag cutting">On Chair</span>
                       </div>
                       <div className="lq-cust-sub">
                         <span className="lq-sub-badge">
-                          {chairEntry.added_by_admin ? 'أضافه الأدمن' : (isAppClient(chairEntry) ? 'عبر التطبيق' : 'حضور مباشر')}
+                          {chairEntry.added_by_admin ? 'أضافه الأدمن' : (isAppClient(chairEntry) ? 'عبر التطبيق' : 'حضور PMباشر')}
                         </span>
                         {displayPhone(chairEntry) && (
                           <> · <span className="lq-phone-ltr" dir="ltr">{displayPhone(chairEntry)}</span></>
@@ -1016,7 +1040,7 @@ function LiveQueueSheet({ barber, onClose }) {
                 </button>
               </>
             ) : (
-              <div className="lq-empty-box">الكرسي فارغ · اضغط ابدأ على أحد العملاء</div>
+              <div className="lq-empty-box">Chair is empty · Tap Start on a client</div>
             )}
           </section>
 
@@ -1025,7 +1049,7 @@ function LiveQueueSheet({ barber, onClose }) {
             <div className="lq-slot-hdr">
               <div className="lq-slot-title">
                 <span className="lq-slot-num">2</span>
-                <span>قائمة الانتظار</span>
+                <span>Waiting List</span>
               </div>
               <span className="lq-slot-badge">{waitingList.length}</span>
             </div>
@@ -1090,7 +1114,7 @@ function LiveQueueSheet({ barber, onClose }) {
                             </div>
                             <div className="lq-cust-sub">
                               <span className="lq-sub-badge">
-                                {entry.added_by_admin ? 'أضافه الأدمن' : (isApp ? 'عبر التطبيق' : 'حضور مباشر')}
+                                {entry.added_by_admin ? 'أضافه الأدمن' : (isApp ? 'عبر التطبيق' : 'حضور PMباشر')}
                               </span>
                               {phone && (
                                 <> · <span className="lq-phone-ltr" dir="ltr">{phone}</span></>
@@ -1140,7 +1164,7 @@ function LiveQueueSheet({ barber, onClose }) {
               className="lq-btn-dashed-add"
               onClick={() => setSubSheet({ type: 'add-client' })}
             >
-              + إضافة عميل للقائمة
+              + Add Client to Queue
             </button>
           </section>
 
@@ -1149,7 +1173,7 @@ function LiveQueueSheet({ barber, onClose }) {
             <div className="lq-slot-hdr">
               <div className="lq-slot-title">
                 <span className="lq-slot-num">3</span>
-                <span>في انتظار الدفع</span>
+                <span>Awaiting Payment</span>
               </div>
               <span className="lq-slot-badge">{pendingPayment ? 1 : 0}</span>
             </div>
@@ -1188,7 +1212,7 @@ function LiveQueueSheet({ barber, onClose }) {
                 </div>
               </div>
             ) : (
-              <div className="lq-empty-box">لا يوجد عميل في انتظار الدفع</div>
+              <div className="lq-empty-box">لا يوجد عميل Awaiting Payment</div>
             )}
           </section>
         </div>
@@ -1295,23 +1319,23 @@ function AddClientSheet({ barber, onClose, onAdded }) {
 
   return (
     <div className="modal-overlay" style={{ zIndex: 300 }} onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet">
+      <div className="modal-sheet" dir="ltr">
         <div className="sheet-handle" />
-        <div className="sheet-title">إضافة عميل للقائمة</div>
+        <div className="sheet-title">Add Client to Queue</div>
 
         {/* Mode toggle */}
         <div className="lq-mode-toggle">
           <button className={`lq-mode-btn ${mode === 'code' ? 'active' : ''}`} onClick={() => { setMode('code'); setInput(''); setFound(null); setError('') }}>
-            كود العميل
+            Client Code
           </button>
           <button className={`lq-mode-btn ${mode === 'phone' ? 'active' : ''}`} onClick={() => { setMode('phone'); setInput(''); setFound(null); setError('') }}>
-            رقم الهاتف
+            Phone Number
           </button>
         </div>
 
         <div className="sheet-field">
           <label className="sheet-label">
-            {mode === 'code' ? 'الكود المكوّن من 6 أرقام' : 'رقم الهاتف'}
+            {mode === 'code' ? '6-Digit Client Code' : 'Phone Number'}
           </label>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <input
@@ -1322,10 +1346,10 @@ function AddClientSheet({ barber, onClose, onAdded }) {
               maxLength={mode === 'code' ? 6 : 11}
               inputMode="numeric"
               dir="ltr"
-              style={{ textAlign: 'right', flex: 1 }}
+              style={{ textAlign: 'left', flex: 1 }}
             />
             <button className="sheet-save" style={{ flex: 'none', padding: '0 1rem', minWidth: 60 }} onClick={lookup} disabled={searching}>
-              {searching ? <span className="btn-spinner" /> : 'بحث'}
+              {searching ? <span className="btn-spinner" /> : 'Search'}
             </button>
           </div>
         </div>
@@ -1340,7 +1364,7 @@ function AddClientSheet({ barber, onClose, onAdded }) {
               <span className="lq-found-name">{found.name}</span>
               <span className="lq-found-phone" dir="ltr">{found.phone}</span>
             </div>
-            <span className="lq-found-badge">تم العثور</span>
+            <span className="lq-found-badge">Found</span>
           </div>
         )}
         {found && isWalkin && (
@@ -1352,17 +1376,17 @@ function AddClientSheet({ barber, onClose, onAdded }) {
               </svg>
             </div>
             <div className="lq-found-info">
-              <span className="lq-found-name">زبون بدون تطبيق</span>
+              <span className="lq-found-name">Walk-in Client</span>
               <span className="lq-found-phone" dir="ltr">{found.phone}</span>
             </div>
-            <span className="lq-found-badge walkin">زبون عادي</span>
+            <span className="lq-found-badge walkin">Walk-in</span>
           </div>
         )}
 
         <div className="sheet-actions">
-          <button className="sheet-cancel" onClick={onClose}>إلغاء</button>
+          <button className="sheet-cancel" onClick={onClose}>Cancel</button>
           <button className="sheet-save" onClick={addToQueue} disabled={!canAdd || adding}>
-            {adding ? <span className="btn-spinner" /> : '+ إضافة للقائمة'}
+            {adding ? <span className="btn-spinner" /> : '+ Add to Queue'}
           </button>
         </div>
       </div>
@@ -1513,7 +1537,7 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
 
         {/* Summary */}
         <div className="co-summary">
-          <div className="co-row"><span>الحلاق</span><strong>{barber.name}</strong></div>
+          <div className="co-row"><span>Barber</span><strong>{barber.name}</strong></div>
           <div className="co-row"><span>العميل</span><strong>{clientName}</strong></div>
           {isAppClient && (
             <div className="co-row">
@@ -1550,7 +1574,7 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
 
         {/* Friends promo code slot */}
         <div className="sheet-field">
-          <label className="sheet-label">كود دعوة صديق (Friends Promo)</label>
+          <label className="sheet-label">كود minعوة AMديق (Friends Promo)</label>
           <div className="co-promo-row">
             <input
               className="sheet-input"
@@ -1582,7 +1606,7 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
                   onClick={() => setSelService(s)}
                 >
                   <span>{s.name}</span>
-                  <span className="co-service-price">{fp} ج</span>
+                  <span className="co-service-price">{fp} EGP</span>
                 </button>
               )
             })}
@@ -1593,15 +1617,15 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
         {selService && (
           <div className="co-price-block">
             {selService.discount_pct > 0 && (
-              <div className="co-row muted"><span>السعر الأصلي</span><span style={{ textDecoration: 'line-through' }}>{selService.price} ج</span></div>
+              <div className="co-row muted"><span>السعر الأصلي</span><span style={{ textDecoration: 'line-through' }}>{selService.price} EGP</span></div>
             )}
             {loyaltyDiscountAmount > 0 && (
               <div className="co-row" style={{ color: '#2ecc71' }}>
                 <span>خصم بطاقة الولاء (10%)</span>
-                <strong>- {loyaltyDiscountAmount} ج</strong>
+                <strong>- {loyaltyDiscountAmount} EGP</strong>
               </div>
             )}
-            <div className="co-row"><span>المبلغ المطلوب</span><strong style={{ color: 'var(--gold)', fontSize: '1.1rem' }}>{finalPrice} ج.م</strong></div>
+            <div className="co-row"><span>المبلغ المطلوب</span><strong style={{ color: 'var(--gold)', fontSize: '1.1rem' }}>{finalPrice} EGP.م</strong></div>
           </div>
         )}
 
@@ -1620,13 +1644,13 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
           />
           {tendered && selService && (
             <div style={{ fontSize: '0.82rem', color: change >= 0 ? '#2ecc71' : '#e74c3c', marginTop: 4 }}>
-              الباقي: {change?.toFixed(2)} ج.م
+              الباقي: {change?.toFixed(2)} EGP.م
             </div>
           )}
         </div>
 
         <div className="sheet-actions">
-          <button className="sheet-cancel" onClick={onClose}>إلغاء</button>
+          <button className="sheet-cancel" onClick={onClose}>Cancel</button>
           <button className="sheet-save" onClick={handleConfirm} disabled={!selService || saving}>
             {saving ? <span className="btn-spinner" /> : 'تأكيد وإنهاء'}
           </button>
@@ -1640,6 +1664,8 @@ function CheckoutSheet({ barber, entry, onClose, onConfirmed }) {
    BARBER SHEET (add / edit)
 ══════════════════════════════════════════════ */
 function BarberSheet({ mode, barber, onClose, onSaved }) {
+  const { lang } = useLang()
+  const isAr = lang === 'ar'
   const { askConfirm } = useConfirm()
   const isNew = mode === 'add'
   const [name, setName]         = useState(barber?.name || '')
@@ -1655,10 +1681,10 @@ function BarberSheet({ mode, barber, onClose, onSaved }) {
     if (isNew && password.length < 6) { setError('كلمة المرور 6 أحرف على الأقل'); return }
 
     const ok = await askConfirm({
-      title: isNew ? 'إضافة حلاق جديد' : 'تعديل بيانات الحلاق',
+      title: isNew ? 'إضافة حلاق EGPديد' : 'تعديل بيانات الحلاق',
       message: isNew
-        ? `هل أنت متأكد من إضافة الحلاق "${name.trim()}" برقم الهاتف ${phone.trim()}؟`
-        : `هل أنت متأكد من حفظ التعديلات على بيانات الحلاق "${barber.name}"؟`,
+        ? `هل أنت PMتأكد PMن إضافة الحلاق "${name.trim()}" برقم الهاتف ${phone.trim()}؟`
+        : `هل أنت PMتأكد PMن حفظ التعديلات على بيانات الحلاق "${barber.name}"؟`,
       confirmText: isNew ? 'نعم، إضافة الحلاق' : 'نعم، حفظ التعديل',
       cancelText: 'إلغاء',
       type: 'warning',
@@ -1692,28 +1718,52 @@ function BarberSheet({ mode, barber, onClose, onSaved }) {
 
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet">
+      <div className="modal-sheet" dir={isAr ? 'rtl' : 'ltr'}>
         <div className="sheet-handle" />
-        <div className="sheet-title">{isNew ? 'إضافة حلاق جديد' : 'تعديل بيانات الحلاق'}</div>
+        <div className="sheet-title">{isNew ? (isAr ? 'إضافة حلاق EGPديد' : 'Add New Barber') : (isAr ? 'تعديل بيانات الحلاق' : 'Edit Barber')}</div>
         {error && <div className="sheet-error">{error}</div>}
         <div className="sheet-field">
-          <label className="sheet-label">الاسم *</label>
-          <input className="sheet-input" placeholder="اسم الحلاق" value={name} onChange={e => setName(e.target.value)} />
+          <label className="sheet-label">{isAr ? 'الاسم *' : 'Name *'}</label>
+          <input className="sheet-input" placeholder={isAr ? 'اسم الحلاق' : 'Barber name'} value={name} onChange={e => setName(e.target.value)} style={{ textAlign: isAr ? 'right' : 'left' }} />
         </div>
         {isNew && (
           <div className="sheet-field">
-            <label className="sheet-label">رقم الهاتف *</label>
-            <input className="sheet-input" placeholder="01xxxxxxxxx" value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="numeric" dir="ltr" style={{ textAlign: 'right' }} />
+            <label className="sheet-label">{isAr ? 'رقم الهاتف *' : 'Phone Number *'}</label>
+            <input className="sheet-input" placeholder="01xxxxxxxxx" value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="numeric" dir="ltr" style={{ textAlign: isAr ? 'right' : 'left' }} />
           </div>
         )}
         <div className="sheet-field">
-          <label className="sheet-label">{isNew ? 'كلمة المرور *' : 'كلمة المرور الجديدة (اتركها فارغة للإبقاء)'}</label>
-          <input className="sheet-input" placeholder={isNew ? '6 أحرف على الأقل' : '••••••••'} type="password" value={password} onChange={e => setPassword(e.target.value)} />
+          <label className="sheet-label">{isNew ? (isAr ? 'كلمة المرور *' : 'Password *') : (isAr ? 'كلمة المرور الجديدة (اتركها فارغة للإبقاء)' : 'New Password (leave blank to keep)')}</label>
+          <input className="sheet-input" placeholder={isNew ? (isAr ? '6 أحرف على الأقل' : 'At least 6 characters') : '••••••••'} type="password" value={password} onChange={e => setPassword(e.target.value)} dir="ltr" style={{ textAlign: isAr ? 'right' : 'left' }} />
         </div>
         <div className="sheet-actions">
-          <button className="sheet-cancel" onClick={onClose}>إلغاء</button>
+          <button className="sheet-cancel" onClick={onClose}>{isAr ? 'إلغاء' : 'Cancel'}</button>
+          {!isNew && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                if (!window.confirm(isAr ? `حذف "${barber.name}"؟` : `Delete "${barber.name}"?`)) return
+                setSaving(true)
+                await adminDeleteUser(barber.id)
+                setSaving(false)
+                onSaved({ id: barber.id, _deleted: true }, false)
+              }}
+              style={{
+                padding: '0.75rem 1rem',
+                borderRadius: 12,
+                background: 'rgba(239,68,68,0.12)',
+                border: '1px solid rgba(239,68,68,0.35)',
+                color: '#ef4444',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {isAr ? 'حذف' : 'Delete'}
+            </button>
+          )}
           <button className="sheet-save" onClick={handleSave} disabled={saving}>
-            {saving ? <span className="btn-spinner" /> : isNew ? 'إنشاء الحساب' : 'حفظ'}
+            {saving ? <span className="btn-spinner" /> : isNew ? (isAr ? 'إنشاء الحساب' : 'Create Account') : (isAr ? 'حفظ' : 'Save')}
           </button>
         </div>
       </div>

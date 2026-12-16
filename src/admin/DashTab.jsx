@@ -6,6 +6,7 @@ import { notifyClientPush, notifyRescheduleAction } from '../lib/usePushNotifica
 import { bookingApprovedText, bookingRejectedText } from '../lib/notifText'
 import { serviceInsert, serviceSelect } from '../lib/serviceDb'
 import { useLang } from '../context/LanguageContext'
+import { formatApptServices, getApptTotalPrice } from '../lib/bookingDisplay'
 import ServicesSection from './ServicesSection'
 
 const DAYS_AR   = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
@@ -475,8 +476,8 @@ export default function DashTab({ user, onNavigateTab }) {
                       <div className="booking-block" style={{ background: 'var(--bg-card2)', border: '1px solid #2a2a2a', borderRadius: 10, padding: '0.45rem 0.65rem' }}>
                         <span className="booking-client" style={{ fontWeight: 700, fontSize: '0.85rem' }}>{appt.client?.name || 'عميل'}</span>
                         <span className="booking-service" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 1 }}>
-                          {appt.services?.name || 'خدمة'}
-                          {appt.deposit_amount ? ` · ${appt.deposit_amount} ج` : ''}
+                          {formatApptServices(appt) || 'خدمة'}
+                          {getApptTotalPrice(appt) != null ? ` · ${getApptTotalPrice(appt)} ج` : (appt.deposit_amount ? ` · ${appt.deposit_amount} ج` : '')}
                           {appt.services?.duration ? ` · ${appt.services.duration} د` : ''}
                         </span>
                       </div>
@@ -566,7 +567,7 @@ function RequestDetailModal({ req, lang = 'ar', onClose, onApprove, onReject, on
             </div>
             <div className="req-sheet-row">
               <span className="req-sheet-label">الخدمة</span>
-              <span className="req-sheet-val">{req.services?.name || '—'}</span>
+              <span className="req-sheet-val">{formatApptServices(req) || '—'}</span>
             </div>
             <div className="req-sheet-row">
               <span className="req-sheet-label">الموعد</span>
@@ -856,7 +857,7 @@ function InlineRequestCard({ req, onApprove, onReject, onViewDetail }) {
         <div className="irc-info">
           <span className="irc-client">{req.client?.name || 'عميل'}</span>
           <span className="irc-detail">
-            {req.services?.name || ''}
+            {formatApptServices(req) || ''}
             {req.barber?.name ? ` · ${req.barber.name}` : ''}
           </span>
         </div>
@@ -955,7 +956,7 @@ function ReservationCard({ req, onApprove, onReject }) {
         </div>
         <div className="req-details">
           <span className="req-detail-row"><CalendarIconSm /> {dateStr}</span>
-          {req.services?.name  && <span className="req-detail-row"><ScissorsSm /> {req.services.name}</span>}
+          {formatApptServices(req) && <span className="req-detail-row"><ScissorsSm /> {formatApptServices(req)}</span>}
           {req.barber?.name    && <span className="req-detail-row"><ScissorsSm /> مع {req.barber.name}</span>}
           {req.deposit_amount  && <span className="req-detail-row"><MoneyIcon /> إيداع: {req.deposit_amount} ج.م</span>}
         </div>
@@ -985,7 +986,7 @@ function ReservationCard({ req, onApprove, onReject }) {
               </div>
               <div className="req-sheet-row">
                 <span className="req-sheet-label">الخدمة</span>
-                <span className="req-sheet-val">{req.services?.name || '—'}</span>
+                <span className="req-sheet-val">{formatApptServices(req) || '—'}</span>
               </div>
               <div className="req-sheet-row">
                 <span className="req-sheet-label">الموعد</span>

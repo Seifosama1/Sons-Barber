@@ -1904,3 +1904,24 @@
   flex-direction: column;
   gap: 0.5rem;
 }
+
+/* Remove extra top padding when admin Crew/Clients tabs are embedded in BarberPage */
+.barber-admin-embed .crew-page,
+.barber-admin-embed .clients-page {
+  padding-top: 0.25rem !important;
+}
+
+/* Unified service card + View all services button */
+.svc-unified-card .service-card {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+/* Extra breathing room between homepage sections */
+.bh-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}

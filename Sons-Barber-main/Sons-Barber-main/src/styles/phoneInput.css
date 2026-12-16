@@ -1,0 +1,82 @@
+/* ===== EGYPTIAN PHONE INPUT ===== */
+
+.phone-field {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+  overflow: hidden;
+  transition: border-color 0.2s;
+  direction: ltr;
+  position: relative;
+  min-height: 46px;
+}
+
+.phone-field.focused {
+  border-bottom-color: #c9a84c;
+  box-shadow: none;
+}
+.phone-field.valid {
+  border-bottom-color: #c9a84c;
+  box-shadow: none;
+}
+.phone-field.invalid {
+  border-bottom-color: #e74c3c;
+  box-shadow: none;
+}
+
+/* Prefix section */
+.phone-prefix {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0.65rem 0 0.15rem;
+  flex-shrink: 0;
+  user-select: none;
+}
+.flag {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.country-code {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #c9a84c;
+  letter-spacing: 0.5px;
+}
+.prefix-divider {
+  width: 1px;
+  height: 22px;
+  background: #242424;
+  margin-right: 2px;
+}
+
+/* Input field */
+.phone-input-field {
+  flex: 1;
+  padding: 0.85rem 0.6rem;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-size: 1rem;
+  font-family: 'Inter', sans-serif;
+  letter-spacing: 1.5px;
+  min-width: 0;
+}
+.phone-input-field::placeholder {
+  color: #666666;
+  letter-spacing: 1px;
+}
+
+/* Operator badge — hidden */
+.operator-badge {
+  display: none;
+}
+
+/* Status icon — hidden */
+.phone-status-icon {
+  display: none;
+}

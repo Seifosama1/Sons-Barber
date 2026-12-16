@@ -31,6 +31,13 @@ export async function queueTurnText(clientId, barberName) {
     : { title: 'حان دورك!', body: `${barberName || 'الحلاق'} جاهز لك الآن، توجه للمحل.` }
 }
 
+export async function queueNextTurnText(clientId, barberName) {
+  const lang = await getClientLang(clientId)
+  return lang === 'en'
+    ? { title: 'Queue Update', body: `It's your turn with ${barberName || 'your barber'}` }
+    : { title: 'تحديث طابور الانتظار', body: `حان دورك الآن مع ${barberName || 'الحلاق'}` }
+}
+
 export async function queueUpdateText(clientId, barberName, aheadCount) {
   const lang = await getClientLang(clientId)
   return lang === 'en'

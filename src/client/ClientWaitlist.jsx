@@ -131,8 +131,16 @@ export default function ClientWaitlist({ user }) {
       return
     }
 
+    // Fetch exact count of other waiting clients for this barber
+    const { count: waitingCount } = await supabase
+      .from('waitlist')
+      .select('id', { count: 'exact', head: true })
+      .eq('barber_id', barber.id)
+      .eq('status', 'waiting')
+      .neq('client_id', user.id)
+
     // Notify the barber via the existing native notification system (non-blocking)
-    barberQueueJoinText(barber.id, user.name, info.waiting)
+    barberQueueJoinText(barber.id, user.name, waitingCount ?? info.waiting)
       .then(({ title, body }) =>
         serviceInsert('notifications', {
           target_user_id: barber.id,

@@ -1,12 +1,29 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, supabaseAdmin } from '../lib/supabase'
 import { serviceSelect } from '../lib/serviceDb'
 import { useRealtime } from '../lib/useRealtime'
+import ServicesSection from '../admin/ServicesSection'
 import { useLang } from '../context/LanguageContext'
 import { BarberHomeSkeleton } from '../components/ClientSkeletons'
 
 export default function BarberHomeTab({ user, onNavigateTab }) {
   const { t, lang } = useLang()
+  const isAdminBarber = Boolean(user?.is_admin_barber)
+  const [shopOpen, setShopOpen] = useState(true)
+  const [openTime, setOpenTime] = useState('09:00')
+  const [closeTime, setCloseTime] = useState('22:00')
+  const [savingHours, setSavingHours] = useState(false)
+
+  useEffect(() => {
+    if (!isAdminBarber) return
+    supabase.from('shop_settings').select('is_open, open_time, close_time').eq('id', 1).single().then(({ data }) => {
+      if (data) {
+        setShopOpen(Boolean(data.is_open))
+        if (data.open_time) setOpenTime(data.open_time.slice(0, 5))
+        if (data.close_time) setCloseTime(data.close_time.slice(0, 5))
+      }
+    })
+  }, [isAdminBarber])
   const [isActive, setIsActive] = useState(user?.is_active ?? true)
   const [chairClient, setChairClient] = useState(null)
   const [nextClient, setNextClient] = useState(null)
@@ -110,6 +127,30 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
 
   if (loading) return <BarberHomeSkeleton />
 
+  async function toggleShopOpen() {
+    const newVal = !shopOpen
+    setShopOpen(newVal)
+    const { error } = await (supabaseAdmin || supabase)
+      .from('shop_settings')
+      .update({ is_open: newVal, updated_at: new Date().toISOString() })
+      .eq('id', 1)
+    if (error) {
+      console.error('toggleShopOpen error:', error)
+      setShopOpen(!newVal)
+    }
+  }
+
+  async function saveShopHours() {
+    setSavingHours(true)
+    const { error } = await (supabaseAdmin || supabase).from('shop_settings').update({
+      open_time: openTime,
+      close_time: closeTime,
+      updated_at: new Date().toISOString(),
+    }).eq('id', 1)
+    if (error) console.error('saveShopHours error:', error)
+    setSavingHours(false)
+  }
+
   return (
     <div className="bh-container">
       {/* Greeting */}
@@ -119,6 +160,74 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
         </h1>
         <div className="bh-greeting-sub">{t('barberGreetingSub')}</div>
       </div>
+
+      {/* Admin Barber: Shop Open/Close + Working Hours Card */}
+      {isAdminBarber && (
+        <div className="bh-avail-card" style={{ marginBottom: '0.75rem', flexDirection: 'column', alignItems: 'stretch', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+            <div className="bh-avail-info">
+              <div className="bh-avail-title">
+                <span className={`bh-avail-dot ${shopOpen ? 'on' : 'off'}`} />
+                {shopOpen ? (lang === 'ar' ? 'المحل مفتوح' : 'Shop is Open') : (lang === 'ar' ? 'المحل مغلق' : 'Shop is Closed')}
+              </div>
+              <div className="bh-avail-sub">
+                {shopOpen
+                  ? (lang === 'ar' ? 'العملاء يمكنهم الحجز الآن' : 'Clients can book appointments')
+                  : (lang === 'ar' ? 'الحجز متوقف مؤقتاً' : 'Bookings are paused')}
+              </div>
+            </div>
+            <label className="bh-switch">
+              <input type="checkbox" checked={shopOpen} onChange={toggleShopOpen} />
+              <span className="bh-slider" />
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingTop: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <label style={{ display: 'block', fontSize: '0.7rem', color: '#888', marginBottom: 3 }}>
+                  {lang === 'ar' ? 'وقت الفتح' : 'Open Time'}
+                </label>
+                <input
+                  type="time"
+                  value={openTime}
+                  onChange={e => setOpenTime(e.target.value)}
+                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.45rem 0.5rem', borderRadius: 8, background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: '0.82rem' }}
+                />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <label style={{ display: 'block', fontSize: '0.7rem', color: '#888', marginBottom: 3 }}>
+                  {lang === 'ar' ? 'وقت الإغلاق' : 'Close Time'}
+                </label>
+                <input
+                  type="time"
+                  value={closeTime}
+                  onChange={e => setCloseTime(e.target.value)}
+                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.45rem 0.5rem', borderRadius: 8, background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: '0.82rem' }}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={savingHours}
+              onClick={saveShopHours}
+              style={{
+                width: '100%',
+                padding: '0.5rem 0.85rem',
+                borderRadius: 8,
+                background: '#c9a84c',
+                border: 'none',
+                color: '#000',
+                fontWeight: 800,
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+              }}
+            >
+              {savingHours ? 'Saving...' : (lang === 'ar' ? 'حفظ' : 'Save Hours')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Available Toggle Card */}
       <div className="bh-avail-card">
@@ -169,6 +278,13 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
           {chairClient ? t('barberContinueQueue') : t('barberStartCutting')}
         </button>
       </div>
+
+      {/* Admin Barber: Services Menu */}
+      {isAdminBarber && (
+        <div style={{ marginTop: '1rem', marginBottom: '1rem' }}>
+          <ServicesSection />
+        </div>
+      )}
 
       {/* 3 Stats Chips */}
       <div className="bh-stats-row">

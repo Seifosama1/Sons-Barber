@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { serviceSelect, serviceUpdate, serviceInsert } from '../lib/serviceDb'
-import { queueTurnText, queueUpdateText } from '../lib/notifText'
+import { queueTurnText, queueUpdateText, queueNextTurnText } from '../lib/notifText'
 import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
@@ -10,6 +10,14 @@ import { BarberQueueSkeleton } from '../components/ClientSkeletons'
 export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpenAdd }) {
   const { askConfirm } = useConfirm()
   const { t } = useLang()
+  const isAdminBarber = Boolean(user?.is_admin_barber)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [servicesList, setServicesList] = useState([])
+  const [selectedServices, setSelectedServices] = useState([])
+  const [sale10, setSale10] = useState(false)
+  const [dontShowCheckout, setDontShowCheckout] = useState(false)
+  const [skipCheckoutMenu, setSkipCheckoutMenu] = useState(() => localStorage.getItem(`admin_barber_skip_checkout_${user?.id}`) === 'true')
+  const [checkingOut, setCheckingOut] = useState(false)
   const [queue, setQueue] = useState([])
   const [chairEntry, setChairEntry] = useState(null)
   const [pendingPayment, setPendingPayment] = useState(null)
@@ -44,15 +52,27 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
   }, [initialOpenAdd])
 
   useEffect(() => {
-    if (user?.id) fetchQueue()
+    if (!user?.id) return
+    fetchQueue()
+    const interval = setInterval(() => fetchQueue(true), 8000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchQueue(true)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
   }, [user?.id])
 
   useRealtime('waitlist', {}, () => {
-    fetchQueue()
+    fetchQueue(true)
   })
 
-  async function fetchQueue() {
-    setLoading(true)
+  async function fetchQueue(silent = false) {
+    if (!silent) setLoading(true)
     // Use serviceSelect (raw fetch with service key) so profiles:client_id(name, phone, avatar_url) is always returned
     const { data } = await serviceSelect(
       `waitlist?select=id,joined_at,status,client_id,walk_in_phone,walk_in_name,added_by_admin,notified_at,profiles:client_id(name,phone,avatar_url)&barber_id=eq.${user.id}&status=in.(waiting,in_service,done)&order=joined_at.asc`
@@ -84,7 +104,7 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
   }
 
   const displayName = (entry) => {
-    if (!entry) return 'عميل'
+    if (!entry) return 'Client'
     // 1. If real name from profile exists
     if (entry?.profiles?.name) return entry.profiles.name
     // 2. If walk-in name exists (and isn't the internal marker)
@@ -92,9 +112,9 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
       return entry.walk_in_name
     }
     // 3. If phone exists
-    if (entry?.walk_in_phone) return `عميل (${entry.walk_in_phone.slice(-4)})`
+    if (entry?.walk_in_phone) return 'Client'
     // 4. Fallback based on client_id
-    return entry?.client_id ? 'عميل بالتطبيق' : 'Walk-in Client'
+    return entry?.client_id ? 'App Client' : 'Client'
   }
 
   const WalkInAvatar = () => (
@@ -127,6 +147,24 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
     localStorage.setItem(`chair_start_${user.id}_${entry.id}`, String(now))
     await serviceUpdate('profiles', { on_seat_client_id: entry.client_id || entry.id }, 'id', user.id)
     await serviceUpdate('waitlist', { status: 'in_service' }, 'id', entry.id)
+
+    // Notify the sole remaining client in the waiting list that they are next
+    const remainingQueue = queue.filter(e => e.id !== entry.id)
+    if (remainingQueue.length === 1 && remainingQueue[0]?.client_id) {
+      const nextEntry = remainingQueue[0]
+      queueNextTurnText(nextEntry.client_id, user.name)
+        .then(({ title: notifTitle, body: notifBody }) =>
+          serviceInsert('notifications', {
+            target_user_id: nextEntry.client_id,
+            title: notifTitle,
+            body: notifBody,
+            type: 'next_in_queue',
+            is_read: false,
+          })
+        )
+        .catch(() => {})
+    }
+
     fetchQueue()
   }
 
@@ -167,9 +205,8 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
     await Promise.all(
       waitingList.map(async (entry, queueIdx) => {
         if (!entry?.client_id) return
-        const { title: notifTitle, body: notifBody } = queueIdx === 0
-          ? await queueTurnText(entry.client_id, user.name)
-          : await queueUpdateText(entry.client_id, user.name, queueIdx)
+        if (queueIdx === 0) return
+        const { title: notifTitle, body: notifBody } = await queueUpdateText(entry.client_id, user.name, queueIdx)
 
         await serviceInsert('notifications', {
           target_user_id: entry.client_id,
@@ -325,9 +362,27 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
       added_by_admin: false,
     }
 
-    if (guestPhone.trim()) payload.walk_in_phone = guestPhone.trim()
-    if (guestName.trim()) payload.walk_in_name = guestName.trim()
-    else if (!guestPhone.trim()) payload.walk_in_name = 'عميل بدون تطبيق'
+    const cleanPhone = guestPhone.trim()
+    const cleanName = guestName.trim()
+
+    if (cleanPhone) {
+      const { data: matched } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('role', 'client')
+        .eq('phone', cleanPhone)
+        .maybeSingle()
+      if (matched?.id) {
+        payload.client_id = matched.id
+      } else {
+        payload.walk_in_phone = cleanPhone
+        if (cleanName) payload.walk_in_name = cleanName
+      }
+    } else if (cleanName) {
+      payload.walk_in_name = cleanName
+    } else {
+      payload.walk_in_name = 'Client'
+    }
 
     const { error: insertErr } = await supabase.from('waitlist').insert(payload)
     setAdding(false)
@@ -343,6 +398,87 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
   }
 
   if (loading) return <BarberQueueSkeleton />
+
+  /* Admin Barber: Open Checkout or Direct Confirm */
+  async function handleCheckoutClick() {
+    if (!pendingPayment) return
+    const isTenthCut = (pendingPayment.client?.loyalty_cuts ?? 0) >= 9
+    if (skipCheckoutMenu) {
+      await handleConfirmCheckout(isTenthCut, [], false)
+      return
+    }
+    setSale10(isTenthCut)
+    setSelectedServices([])
+    setDontShowCheckout(false)
+    setCheckoutOpen(true)
+    if (servicesList.length === 0) {
+      const { data } = await supabase.from('services').select('id, name, price, discount_pct').eq('is_active', true).order('name')
+      if (data) setServicesList(data)
+    }
+  }
+
+  async function handleConfirmCheckout(applySale10, chosenServices, saveSkip) {
+    if (!pendingPayment || checkingOut) return
+    setCheckingOut(true)
+    try {
+      if (saveSkip) {
+        localStorage.setItem(`admin_barber_skip_checkout_${user?.id}`, 'true')
+        setSkipCheckoutMenu(true)
+      }
+
+      const subtotal = chosenServices.reduce((sum, s) => {
+        const p = s.discount_pct > 0 ? Math.round(s.price * (1 - s.discount_pct / 100)) : s.price
+        return sum + Number(p || 0)
+      }, 0)
+      const finalAmount = applySale10 ? Math.round(subtotal * 0.9) : subtotal
+      const serviceNames = chosenServices.map(s => s.name).join(', ') || 'Haircut'
+
+      const firstSvc = chosenServices[0] || null
+      await serviceInsert('transactions', {
+        barber_id: user.id,
+        client_id: pendingPayment.client_id || null,
+        service_id: firstSvc?.id || null,
+        service_name: serviceNames,
+        price_charged: finalAmount,
+        original_price: subtotal,
+        discount_pct: applySale10 ? 10 : 0,
+        walk_in_phone: pendingPayment.walk_in_phone || null,
+      })
+
+      await serviceUpdate(
+        'waitlist',
+        {
+          status: 'done',
+          notified_at: null,
+          ...(pendingPayment.walk_in_name === 'WAITING_PAYMENT' ? { walk_in_name: null } : {}),
+        },
+        'id',
+        pendingPayment.id
+      )
+
+      if (pendingPayment.client_id) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('loyalty_cuts, total_cuts')
+          .eq('id', pendingPayment.client_id)
+          .single()
+        if (prof) {
+          const nextLoyalty = (prof.loyalty_cuts ?? 0) + 1
+          await serviceUpdate('profiles', {
+            total_cuts: (prof.total_cuts ?? 0) + 1,
+            loyalty_cuts: nextLoyalty >= 10 ? 0 : nextLoyalty,
+          }, 'id', pendingPayment.client_id)
+        }
+      }
+
+      pendingPaymentRef.current = null
+      setPendingPayment(null)
+      setCheckoutOpen(false)
+      fetchQueue()
+    } finally {
+      setCheckingOut(false)
+    }
+  }
 
   return (
     <div className="bq-container">
@@ -426,7 +562,88 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
               const offset = swipeOffsets[entry.id] || 0
               const isOverThreshold = offset > 90
 
-              return (
+              /* Admin Barber: Open Checkout or Direct Confirm */
+  async function handleCheckoutClick() {
+    if (!pendingPayment) return
+    const isTenthCut = (pendingPayment.client?.loyalty_cuts ?? 0) >= 9
+    if (skipCheckoutMenu) {
+      await handleConfirmCheckout(isTenthCut, [], false)
+      return
+    }
+    setSale10(isTenthCut)
+    setSelectedServices([])
+    setDontShowCheckout(false)
+    setCheckoutOpen(true)
+    if (servicesList.length === 0) {
+      const { data } = await supabase.from('services').select('id, name, price, discount_pct').eq('is_active', true).order('name')
+      if (data) setServicesList(data)
+    }
+  }
+
+  async function handleConfirmCheckout(applySale10, chosenServices, saveSkip) {
+    if (!pendingPayment || checkingOut) return
+    setCheckingOut(true)
+    try {
+      if (saveSkip) {
+        localStorage.setItem(`admin_barber_skip_checkout_${user?.id}`, 'true')
+        setSkipCheckoutMenu(true)
+      }
+
+      const subtotal = chosenServices.reduce((sum, s) => {
+        const p = s.discount_pct > 0 ? Math.round(s.price * (1 - s.discount_pct / 100)) : s.price
+        return sum + Number(p || 0)
+      }, 0)
+      const finalAmount = applySale10 ? Math.round(subtotal * 0.9) : subtotal
+      const serviceNames = chosenServices.map(s => s.name).join(', ') || 'Haircut'
+
+      const firstSvc = chosenServices[0] || null
+      await serviceInsert('transactions', {
+        barber_id: user.id,
+        client_id: pendingPayment.client_id || null,
+        service_id: firstSvc?.id || null,
+        service_name: serviceNames,
+        price_charged: finalAmount,
+        original_price: subtotal,
+        discount_pct: applySale10 ? 10 : 0,
+        walk_in_phone: pendingPayment.walk_in_phone || null,
+      })
+
+      await serviceUpdate(
+        'waitlist',
+        {
+          status: 'done',
+          notified_at: null,
+          ...(pendingPayment.walk_in_name === 'WAITING_PAYMENT' ? { walk_in_name: null } : {}),
+        },
+        'id',
+        pendingPayment.id
+      )
+
+      if (pendingPayment.client_id) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('loyalty_cuts, total_cuts')
+          .eq('id', pendingPayment.client_id)
+          .single()
+        if (prof) {
+          const nextLoyalty = (prof.loyalty_cuts ?? 0) + 1
+          await serviceUpdate('profiles', {
+            total_cuts: (prof.total_cuts ?? 0) + 1,
+            loyalty_cuts: nextLoyalty >= 10 ? 0 : nextLoyalty,
+          }, 'id', pendingPayment.client_id)
+        }
+      }
+
+      pendingPaymentRef.current = null
+      setPendingPayment(null)
+      setCheckoutOpen(false)
+      fetchQueue()
+    } finally {
+      setCheckingOut(false)
+    }
+  }
+
+  return (
                 <div
                   key={entry.id}
                   className={`lq-swipe-container ${dragOverIndex === idx ? 'drag-over' : ''} ${draggedIndex === idx ? 'is-dragging' : ''}`}
@@ -602,6 +819,27 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
                 )}
               </div>
             </div>
+            {isAdminBarber && (
+              <button
+                type="button"
+                disabled={checkingOut}
+                onClick={handleCheckoutClick}
+                style={{
+                  padding: '0.55rem 0.9rem',
+                  borderRadius: 10,
+                  background: 'linear-gradient(135deg, #c9a84c, #e2c775)',
+                  border: 'none',
+                  color: '#000',
+                  fontWeight: 800,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {checkingOut ? '...' : (skipCheckoutMenu ? 'Confirm Payment' : 'Checkout')}
+              </button>
+            )}
           </div>
         ) : (
           <div className="lq-empty-box" style={{ margin: '0.4rem 0' }}>{t('barberNoOneHeadingCashier')}</div>
@@ -683,6 +921,136 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
           </div>
         </div>
       )}
+      {/* Admin Barber: Quick Checkout Modal */}
+      {checkoutOpen && pendingPayment && (
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.82)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+          onClick={() => !checkingOut && setCheckoutOpen(false)}
+        >
+          <div
+            dir="ltr"
+            style={{ background: '#161616', border: '1px solid #2a2a2a', borderRadius: 20, padding: '1.35rem', width: '100%', maxWidth: 380, maxHeight: '88vh', overflowY: 'auto' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+              <div>
+                <h3 style={{ margin: 0, color: '#fff', fontSize: '1.08rem' }}>Checkout — {displayName(pendingPayment)}</h3>
+                <div style={{ fontSize: '0.75rem', color: '#888', marginTop: 2 }}>Select services completed</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !checkingOut && setCheckoutOpen(false)}
+                style={{ background: 'none', border: 'none', color: '#888', fontSize: '1.2rem', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Services Multi-select Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem', marginBottom: '1rem' }}>
+              {servicesList.map(s => {
+                const isSel = selectedServices.some(x => x.id === s.id)
+                const price = s.discount_pct > 0 ? Math.round(s.price * (1 - s.discount_pct / 100)) : s.price
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedServices(prev =>
+                        prev.some(x => x.id === s.id) ? prev.filter(x => x.id !== s.id) : [...prev, s]
+                      )
+                    }}
+                    style={{
+                      padding: '0.7rem',
+                      borderRadius: 18,
+                      background: isSel ? 'rgba(201,168,76,0.14)' : '#111',
+                      border: isSel ? '1.5px solid #c9a84c' : '1px solid #262626',
+                      color: '#fff',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: 2 }}>{s.name}</div>
+                    <div style={{ color: '#c9a84c', fontWeight: 800, fontSize: '0.8rem' }}>{price} EGP</div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* 10% Sale Checkbox */}
+            <label style={{
+              display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.7rem 0.85rem',
+              borderRadius: 14,
+              background: sale10 ? 'rgba(201,168,76,0.12)' : '#111',
+              border: sale10 ? '1px solid rgba(201,168,76,0.5)' : '1px solid #262626',
+              marginBottom: '0.6rem', cursor: 'pointer', color: '#fff', fontSize: '0.86rem', fontWeight: 600,
+              transition: 'all 0.15s ease',
+            }}>
+              <input type="checkbox" checked={sale10} onChange={e => setSale10(e.target.checked)} style={{ display: 'none' }} />
+              <span style={{
+                width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                background: sale10 ? '#c9a84c' : '#222',
+                border: sale10 ? '1.5px solid #c9a84c' : '1.5px solid #444',
+                color: '#000', fontSize: '0.75rem', fontWeight: 900,
+                transition: 'all 0.15s ease',
+              }}>
+                {sale10 ? '✓' : ''}
+              </span>
+              <span>10% Sale {(pendingPayment.client?.loyalty_cuts ?? 0) >= 9 ? '(10th Cut Loyalty)' : ''}</span>
+            </label>
+
+            {/* Don't show again Checkbox */}
+            <label style={{
+              display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.7rem 0.85rem',
+              borderRadius: 14,
+              background: dontShowCheckout ? 'rgba(201,168,76,0.08)' : '#111',
+              border: dontShowCheckout ? '1px solid rgba(201,168,76,0.35)' : '1px solid #262626',
+              marginBottom: '1rem', cursor: 'pointer', color: '#aaa', fontSize: '0.82rem',
+              transition: 'all 0.15s ease',
+            }}>
+              <input type="checkbox" checked={dontShowCheckout} onChange={e => setDontShowCheckout(e.target.checked)} style={{ display: 'none' }} />
+              <span style={{
+                width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                background: dontShowCheckout ? '#c9a84c' : '#222',
+                border: dontShowCheckout ? '1.5px solid #c9a84c' : '1.5px solid #444',
+                color: '#000', fontSize: '0.75rem', fontWeight: 900,
+                transition: 'all 0.15s ease',
+              }}>
+                {dontShowCheckout ? '✓' : ''}
+              </span>
+              <span>Don&apos;t show checkout menu again</span>
+            </label>
+
+            {/* Total + Confirm */}
+            {(() => {
+              const sub = selectedServices.reduce((sum, s) => sum + Number((s.discount_pct > 0 ? Math.round(s.price * (1 - s.discount_pct / 100)) : s.price) || 0), 0)
+              const total = sale10 ? Math.round(sub * 0.9) : sub
+              return (
+                <button
+                  type="button"
+                  disabled={checkingOut}
+                  onClick={() => handleConfirmCheckout(sale10, selectedServices, dontShowCheckout)}
+                  style={{
+                    width: '100%',
+                    padding: '0.85rem',
+                    borderRadius: 18,
+                    background: 'linear-gradient(135deg, #c9a84c, #e2c775)',
+                    border: 'none',
+                    color: '#000',
+                    fontWeight: 800,
+                    fontSize: '0.92rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {checkingOut ? 'Confirming...' : `Confirm Payment (${total} EGP)`}
+                </button>
+              )
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -707,7 +1075,88 @@ function ChairTimer({ chairId, userId, formatTimer }) {
 
     updateTimer()
     const interval = setInterval(updateTimer, 1000)
-    return () => clearInterval(interval)
+    /* Admin Barber: Open Checkout or Direct Confirm */
+  async function handleCheckoutClick() {
+    if (!pendingPayment) return
+    const isTenthCut = (pendingPayment.client?.loyalty_cuts ?? 0) >= 9
+    if (skipCheckoutMenu) {
+      await handleConfirmCheckout(isTenthCut, [], false)
+      return
+    }
+    setSale10(isTenthCut)
+    setSelectedServices([])
+    setDontShowCheckout(false)
+    setCheckoutOpen(true)
+    if (servicesList.length === 0) {
+      const { data } = await supabase.from('services').select('id, name, price, discount_pct').eq('is_active', true).order('name')
+      if (data) setServicesList(data)
+    }
+  }
+
+  async function handleConfirmCheckout(applySale10, chosenServices, saveSkip) {
+    if (!pendingPayment || checkingOut) return
+    setCheckingOut(true)
+    try {
+      if (saveSkip) {
+        localStorage.setItem(`admin_barber_skip_checkout_${user?.id}`, 'true')
+        setSkipCheckoutMenu(true)
+      }
+
+      const subtotal = chosenServices.reduce((sum, s) => {
+        const p = s.discount_pct > 0 ? Math.round(s.price * (1 - s.discount_pct / 100)) : s.price
+        return sum + Number(p || 0)
+      }, 0)
+      const finalAmount = applySale10 ? Math.round(subtotal * 0.9) : subtotal
+      const serviceNames = chosenServices.map(s => s.name).join(', ') || 'Haircut'
+
+      const firstSvc = chosenServices[0] || null
+      await serviceInsert('transactions', {
+        barber_id: user.id,
+        client_id: pendingPayment.client_id || null,
+        service_id: firstSvc?.id || null,
+        service_name: serviceNames,
+        price_charged: finalAmount,
+        original_price: subtotal,
+        discount_pct: applySale10 ? 10 : 0,
+        walk_in_phone: pendingPayment.walk_in_phone || null,
+      })
+
+      await serviceUpdate(
+        'waitlist',
+        {
+          status: 'done',
+          notified_at: null,
+          ...(pendingPayment.walk_in_name === 'WAITING_PAYMENT' ? { walk_in_name: null } : {}),
+        },
+        'id',
+        pendingPayment.id
+      )
+
+      if (pendingPayment.client_id) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('loyalty_cuts, total_cuts')
+          .eq('id', pendingPayment.client_id)
+          .single()
+        if (prof) {
+          const nextLoyalty = (prof.loyalty_cuts ?? 0) + 1
+          await serviceUpdate('profiles', {
+            total_cuts: (prof.total_cuts ?? 0) + 1,
+            loyalty_cuts: nextLoyalty >= 10 ? 0 : nextLoyalty,
+          }, 'id', pendingPayment.client_id)
+        }
+      }
+
+      pendingPaymentRef.current = null
+      setPendingPayment(null)
+      setCheckoutOpen(false)
+      fetchQueue()
+    } finally {
+      setCheckingOut(false)
+    }
+  }
+
+  return () => clearInterval(interval)
   }, [chairId, userId])
 
   return <>{formatTimer(elapsedSec)}</>

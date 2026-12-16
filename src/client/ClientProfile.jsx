@@ -573,7 +573,7 @@ function RescheduleSheet({ appt, user, lang, formatApptTime, onClose, onReschedu
       barberId:      appt.barber_id,
       appointmentId: appt.id,
       adminLang:     adminProfile?.lang || 'ar',
-      barberLang:    barberProfile?.lang || 'ar',
+      barberLang:    'en',
     })
 
     setSaving(false)

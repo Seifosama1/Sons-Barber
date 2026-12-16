@@ -3,9 +3,12 @@ import { supabase } from '../lib/supabase'
 import { adminDeleteUser, adminUpdatePassword, adminCreateUser } from '../lib/adminApi'
 import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
+import { useLang } from '../context/LanguageContext'
 
 export default function ClientsTab() {
   const { askConfirm } = useConfirm()
+  const { lang } = useLang()
+  const isAr = lang === 'ar'
   const [clients, setClients] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch]   = useState('')
@@ -83,14 +86,14 @@ export default function ClientsTab() {
   })
 
   return (
-    <div className="clients-page">
+    <div className="clients-page" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="page-header">
-        <h2 className="page-title">العملاء</h2>
+        <h2 className="page-title">{isAr ? 'العملاء' : 'Clients'}</h2>
         <div style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
-          <span className="clients-count">{clients.length} عملاء</span>
+          <span className="clients-count">{clients.length} {isAr ? 'عملاء' : 'clients'}</span>
           <button className="add-btn" style={{ fontSize:'0.78rem', padding:'0.4rem 0.8rem' }}
             onClick={() => setSheet({ type: 'add' })}>
-            <PlusIcon /> إضافة عميل
+            <PlusIcon /> {isAr ? 'إضافة عميل' : 'Add Client'}
           </button>
         </div>
       </div>
@@ -98,13 +101,13 @@ export default function ClientsTab() {
       {/* Search */}
       <div className="search-bar">
         <SearchIcon />
-        <input className="search-input" placeholder="ابحث بالاسم أو الهاتف..."
+        <input className="search-input" placeholder={isAr ? 'ابحث بالاسم أو الهاتف...' : 'Search by name or phone...'}
           value={search} onChange={e => setSearch(e.target.value)} />
       </div>
 
       {/* Filter pills */}
       <div className="cl-filter-row">
-        {[['all','الكل'],['booked','محجوز'],['notbooked','غير محجوز']].map(([val, label]) => (
+        {[['all', isAr ? 'الكل' : 'All'], ['booked', isAr ? 'محجوز' : 'Booked'], ['notbooked', isAr ? 'غير محجوز' : 'Not Booked']].map(([val, label]) => (
           <button key={val} className={`cl-filter-pill ${filter === val ? 'active' : ''}`}
             onClick={() => setFilter(val)}>{label}</button>
         ))}
@@ -119,7 +122,7 @@ export default function ClientsTab() {
       ) : filtered.length === 0 ? (
         <div className="empty-state">
           <UsersIconLg />
-          <p>{search ? 'لا توجد نتائج' : 'لا يوجد عملاء مسجلون بعد'}</p>
+          <p>{search ? (isAr ? 'لا توجد نتائج' : 'No results found') : (isAr ? 'لا يوجد عملاء مسجلون بعد' : 'No registered clients yet')}</p>
         </div>
       ) : (
         <>
@@ -149,6 +152,8 @@ export default function ClientsTab() {
 }
 
 function ClientCard({ client, onTap, onDelete }) {
+  const { lang } = useLang()
+  const isAr = lang === 'ar'
   const [booked, setBooked] = useState(false)
   const initial = client.name?.trim()[0]?.toUpperCase() || '?'
 
@@ -167,13 +172,13 @@ function ClientCard({ client, onTap, onDelete }) {
   }
 
   function formatLastVisit(iso) {
-    if (!iso) return 'لا زيارات بعد'
+    if (!iso) return isAr ? 'لا زيارات بعد' : 'No visits yet'
     const d = new Date(iso)
     return `آخر زيارة ${d.getDate()} ${['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][d.getMonth()]}`
   }
 
   return (
-    <div className="cl-card" onClick={onTap}>
+    <div className="cl-card" dir="ltr" style={{ flexDirection: 'row-reverse' }} onClick={onTap}>
       {/* Right: avatar */}
       <div className="cl-avatar" style={{ overflow: 'hidden' }}>
         {client.avatar_url ? (
@@ -184,7 +189,7 @@ function ClientCard({ client, onTap, onDelete }) {
       </div>
 
       {/* Center: info */}
-      <div className="cl-info">
+      <div className="cl-info" style={{ textAlign: isAr ? 'right' : 'left', alignItems: isAr ? 'flex-end' : 'flex-start' }}>
         <span className="cl-name">{client.name}</span>
         <span className="cl-phone" dir="ltr">{client.phone}</span>
         <span className="cl-visit">
@@ -196,7 +201,7 @@ function ClientCard({ client, onTap, onDelete }) {
       {/* Left: badge + arrow */}
       <div className="cl-left">
         <span className={`cl-badge ${booked ? 'booked' : 'free'}`}>
-          {booked ? 'محجوز ✓' : 'غير محجوز'}
+          {booked ? (isAr ? 'محجوز ✓' : 'Booked ✓') : (isAr ? 'غير محجوز' : 'Not Booked')}
         </span>
         <span className="cl-arrow">‹</span>
       </div>
@@ -207,7 +212,10 @@ function ClientCard({ client, onTap, onDelete }) {
 function ClientSheet({ client, onClose, onUpdated }) {
   const { askConfirm } = useConfirm()
   const [name, setName]         = useState(client.name || '')
+  const { lang } = useLang()
+  const isAr = lang === 'ar'
   const [password, setPassword] = useState('')
+  const [showCurrentPw, setShowCurrentPw] = useState(false)
   const [saving, setSaving]     = useState(false)
   const [error, setError]       = useState('')
 
@@ -239,39 +247,85 @@ function ClientSheet({ client, onClose, onUpdated }) {
 
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-sheet">
+      <div className="modal-sheet" dir={isAr ? 'rtl' : 'ltr'}>
         <div className="sheet-handle" />
-        <div className="sheet-title">تعديل بيانات العميل</div>
+        <div className="sheet-title">{isAr ? 'تعديل بيانات العميل' : 'Edit Client'}</div>
         {error && <div className="sheet-error">{error}</div>}
         <div className="sheet-field">
-          <label className="sheet-label">الاسم</label>
+          <label className="sheet-label">{isAr ? 'الاسم' : 'Name'}</label>
           <input className="sheet-input" value={name} onChange={e => setName(e.target.value)} />
         </div>
         <div className="sheet-field">
-          <label className="sheet-label">رقم الهاتف</label>
+          <label className="sheet-label">{isAr ? 'رقم الهاتف' : 'Phone Number'}</label>
           <input className="sheet-input" value={client.phone} disabled style={{ opacity: 0.4 }} dir="ltr" />
         </div>
         <div className="sheet-field">
-          <label className="sheet-label">كود العميل</label>
+          <label className="sheet-label">{isAr ? 'كود العميل' : 'Client Code'}</label>
           <input className="sheet-input" value={client.client_code || '—'} disabled style={{ opacity: 0.6 }} dir="ltr" />
         </div>
         <div className="sheet-field">
-          <label className="sheet-label">تقدم بطاقة الولاء (السلسلة)</label>
+          <label className="sheet-label">{isAr ? 'تقدم بطاقة الولاء (السلسلة)' : 'Loyalty Card Progress (Streak)'}</label>
           <input
             className="sheet-input"
-            value={`${client.loyalty_cuts ?? 0} / 10 قصات (الإجمالي: ${client.total_cuts ?? 0})`}
+            value={isAr
+              ? `${client.loyalty_cuts ?? 0} / 10 قصات (الإجمالي: ${client.total_cuts ?? 0})`
+              : `${client.loyalty_cuts ?? 0} / 10 cuts (Total: ${client.total_cuts ?? 0})`}
             disabled
             style={{ opacity: 0.7 }}
           />
         </div>
         <div className="sheet-field">
-          <label className="sheet-label">كلمة المرور الجديدة (اختياري)</label>
-          <input className="sheet-input" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} />
+          <label className="sheet-label">{isAr ? 'كلمة المرور الحالية' : 'Current Password'}</label>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              className="sheet-input"
+              type={showCurrentPw ? 'text' : 'password'}
+              value={client.plain_password || '••••••••'}
+              readOnly
+              disabled
+              style={{ opacity: 0.7, paddingInlineEnd: '2.5rem' }}
+              dir="ltr"
+            />
+            <button
+              type="button"
+              onClick={() => setShowCurrentPw(v => !v)}
+              title={showCurrentPw ? 'Hide' : 'Show'}
+              style={{
+                position: 'absolute',
+                insetInlineEnd: '0.65rem',
+                background: 'none',
+                border: 'none',
+                color: '#888',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 4,
+              }}
+            >
+              {showCurrentPw ? (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
+            </button>
+          </div>
+        </div>
+        <div className="sheet-field">
+          <label className="sheet-label">{isAr ? 'كلمة المرور الجديدة (اختياري)' : 'New Password (Optional)'}</label>
+          <input className="sheet-input" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} dir="ltr" />
         </div>
         <div className="sheet-actions">
-          <button className="sheet-cancel" onClick={onClose}>إلغاء</button>
+          <button className="sheet-cancel" onClick={onClose}>{isAr ? 'إلغاء' : 'Cancel'}</button>
           <button className="sheet-save" onClick={handleSave} disabled={saving}>
-            {saving ? <span className="btn-spinner" /> : 'حفظ'}
+            {saving ? <span className="btn-spinner" /> : (isAr ? 'حفظ' : 'Save')}
           </button>
         </div>
       </div>
@@ -283,7 +337,10 @@ function AddClientSheet({ onClose, onAdded }) {
   const { askConfirm } = useConfirm()
   const [name, setName]       = useState('')
   const [phone, setPhone]     = useState('')
+  const { lang } = useLang()
+  const isAr = lang === 'ar'
   const [password, setPassword] = useState('')
+  const [showCurrentPw, setShowCurrentPw] = useState(false)
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState('')
 

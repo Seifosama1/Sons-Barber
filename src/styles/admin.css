@@ -2178,7 +2178,7 @@
   position: relative;
 }
 .bc-menu-btn {
-  position: absolute; top: 0.85rem; left: 0.85rem;
+  position: absolute; top: 0.85rem; inset-inline-end: 0.85rem;
   width: 32px; height: 32px; border-radius: 9px;
   border: 1px solid var(--border); background: var(--bg-card2);
   color: var(--text-muted); display: flex; align-items: center; justify-content: center;

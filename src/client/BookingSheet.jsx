@@ -5,6 +5,7 @@ import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
 import { notifyAdminBooking } from '../lib/usePushNotifications'
 import { toWebP } from '../lib/storageUpload'
+import { serviceInsert } from '../lib/serviceDb'
 
 function getNext14Days() {
   return Array.from({ length: 14 }, (_, i) => {
@@ -22,7 +23,7 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
   const [selBarber, setSelBarber] = useState(initialBarber || null)
   const [selDate, setSelDate]     = useState(null)
   const [selHour, setSelHour]     = useState(null)
-  const [selService, setSelService] = useState(initialService || null)
+  const [selServices, setSelServices] = useState(initialService ? [initialService] : [])
   const [takenHours, setTakenHours] = useState([])
   const [shopHours, setShopHours] = useState({ open: 9, close: 22 })
   const [receipt, setReceipt]     = useState(null)
@@ -125,8 +126,25 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
     return isEn ? `${h-12}:00 PM` : `${h-12}:00 م`
   }
 
+  function getFinalPrice(svc) {
+    return svc.discount_pct > 0
+      ? Math.round(svc.price * (1 - svc.discount_pct / 100))
+      : svc.price
+  }
+
+  function toggleService(svc) {
+    setSelServices(prev =>
+      prev.some(s => s.id === svc.id)
+        ? prev.filter(s => s.id !== svc.id)
+        : [...prev, svc]
+    )
+  }
+
+  const totalPrice = selServices.reduce((sum, s) => sum + getFinalPrice(s), 0)
+  const servicesSummary = selServices.map(s => s.name).join(' + ')
+
   async function handleSubmit() {
-    if (!selBarber || !selDate || selHour === null || !selService || !receipt) {
+    if (!selBarber || !selDate || selHour === null || selServices.length === 0 || !receipt) {
       setError(t('errCompleteSteps'))
       return
     }
@@ -138,7 +156,7 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
       title: t('confirmBookingTitle'),
       message: t('confirmBookingMsg', {
         barber: selBarber?.name,
-        service: selService?.name,
+        service: `${servicesSummary} (${selServices.length})`,
         dateTime: `${dateStr} ${hourStr}`,
         deposit: `${deposit} ${t('currencyEg')}`,
       }),
@@ -164,19 +182,43 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
     const { error: apptErr } = await supabase.from('appointments').insert({
       client_id:          user.id,
       barber_id:          selBarber.id,
-      service_id:         selService.id,
+      service_id:         selServices[0].id,
+      selected_services:  selServices.map(s => ({
+        id: s.id,
+        name: s.name,
+        price: s.price,
+        final_price: getFinalPrice(s),
+        duration: s.duration,
+        discount_pct: s.discount_pct || 0,
+      })),
+      total_price:        totalPrice,
       scheduled_at:       scheduled.toISOString(),
       status:             'pending',
       instapay_image_url: path,
-      deposit_amount:     selService.deposit_amount || 50,
+      deposit_amount:     deposit,
       notes:              notes.trim() || null,
     })
 
     if (apptErr) { setError(apptErr.message); setSaving(false); return }
-    notifyAdminBooking({
-      clientName: user?.name || user?.user_metadata?.name,
-      barberName: selBarber?.name,
-    })
+    const clientName = user?.name || user?.user_metadata?.name || 'Client'
+    const dayMonth = `${selDate.getDate()}/${selDate.getMonth() + 1}`
+    await serviceInsert('notifications', {
+      target_user_id: selBarber.id,
+      title: 'New Booking Request',
+      body: `${clientName} has sent you a booking request on ${dayMonth}`,
+      type: 'next_in_queue',
+      is_read: false,
+    }).catch(() => {})
+    await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetUserId: selBarber.id,
+        title: 'New Booking Request',
+        body: `${clientName} has sent you a booking request on ${dayMonth}`,
+        data: { type: 'next_in_queue' },
+      }),
+    }).catch(() => {})
     onBooked()
   }
 
@@ -185,7 +227,9 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
     (_, i) => shopHours.open + i
   ).filter(h => !takenHours.includes(h))
 
-  const deposit = selService?.deposit_amount || 50
+  const deposit = selServices.length > 0
+    ? Math.max(...selServices.map(s => s.deposit_amount || 50))
+    : 50
 
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -362,19 +406,18 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
             </div>
           )}
 
-          {/* STEP 4: Select service */}
+          {/* STEP 4: Select service(s) */}
           {step === 4 && (
             <div key="step4" className={`booking-step-content slide-${slideDir}`}>
               <div className="booking-services-list">
                 {services.map(svc => {
-                  const finalPrice = svc.discount_pct > 0
-                    ? Math.round(svc.price * (1 - svc.discount_pct / 100))
-                    : svc.price
+                  const finalPrice = getFinalPrice(svc)
+                  const isSelected = selServices.some(s => s.id === svc.id)
                   return (
                     <button
                       key={svc.id}
-                      className={`booking-service-btn ${selService?.id === svc.id ? 'selected' : ''}`}
-                      onClick={() => setSelService(svc)}
+                      className={`booking-service-btn ${isSelected ? 'selected' : ''}`}
+                      onClick={() => toggleService(svc)}
                     >
                       <div className="bsvc-info">
                         <span className="bsvc-name">{svc.name}</span>
@@ -388,9 +431,19 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
                   )
                 })}
               </div>
+              {selServices.length > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.75rem', marginTop: '0.5rem', borderRadius: 10, background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.25)', fontSize: '0.82rem', fontWeight: 700, color: 'var(--gold)' }}>
+                  <span>
+                    {lang === 'ar'
+                      ? `${selServices.length} ${selServices.length === 1 ? 'خدمة محددة' : 'خدمات محددة'}`
+                      : `${selServices.length} ${selServices.length === 1 ? 'service' : 'services'} selected`}
+                  </span>
+                  <span>{totalPrice} {t('currencyShort')}</span>
+                </div>
+              )}
               <div className="booking-nav" style={{ direction: 'ltr' }}>
                 <button className="booking-back-btn" onClick={() => goToStep(3)}>← {lang === 'ar' ? 'السابق' : 'Back'}</button>
-                <button className="booking-next-btn" disabled={!selService} onClick={() => goToStep(5)}>{lang === 'ar' ? 'التالي' : 'Next'} →</button>
+                <button className="booking-next-btn" disabled={selServices.length === 0} onClick={() => goToStep(5)}>{lang === 'ar' ? 'التالي' : 'Next'} →</button>
               </div>
             </div>
           )}
@@ -400,10 +453,17 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
             <div key="step5" className={`booking-step-content slide-${slideDir}`}>
               <div className="booking-summary">
                 <div className="bsum-row"><span>{t('barber')}</span><span>{selBarber?.name}</span></div>
-                <div className="bsum-row"><span>{t('service')}</span><span>{selService?.name}</span></div>
+                <div className="bsum-row">
+                  <span>{lang === 'ar' ? `الخدمات (${selServices.length})` : `Services (${selServices.length})`}</span>
+                  <span style={{ textAlign: lang === 'ar' ? 'left' : 'right' }}>{servicesSummary}</span>
+                </div>
                 <div className="bsum-row"><span>{t('appointment')}</span><span>
                   {selDate && `${selDate.getDate()} ${monthsArr[selDate.getMonth()]}`} — {formatHour(selHour)}
                 </span></div>
+                <div className="bsum-row">
+                  <span>{lang === 'ar' ? 'إجمالي السعر' : 'Total Price'}</span>
+                  <span style={{ fontWeight: 800, color: 'var(--gold)' }}>{totalPrice} {t('currencyEg')}</span>
+                </div>
                 <div className="bsum-row bsum-deposit">
                   <span>{t('depositRequired')}</span>
                   <span className="bsum-deposit-val">{deposit} {t('currencyEg')}</span>

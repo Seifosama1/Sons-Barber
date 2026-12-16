@@ -10,12 +10,16 @@ import BarberScheduleTab from '../barber/BarberScheduleTab'
 import BarberQueueTab from '../barber/BarberQueueTab'
 import BarberProfileTab from '../barber/BarberProfileTab'
 import BarberSettings from '../barber/BarberSettings'
+import CrewTab from '../admin/CrewTab'
+import ClientsTab from '../admin/ClientsTab'
 import '../styles/barber.css'
+import '../styles/admin.css'
 import { useHideOnScroll } from '../hooks/useHideOnScroll'
 
 export default function BarberPage() {
   const { user, logout } = useAuth()
   const { t, lang } = useLang()
+  const isAdminBarber = Boolean(user?.is_admin_barber)
   const [tab, setTab] = useState('home') // 'home' | 'schedule' | 'queue' | 'profile' | 'settings'
   const [visitedTabs, setVisitedTabs] = useState(() => ({ home: true }))
   const [waitingCount, setWaitingCount] = useState(0)
@@ -69,15 +73,21 @@ export default function BarberPage() {
   })
 
   async function checkNewAppointments() {
-    const today = new Date().toISOString().slice(0, 10)
     const lastSeen = localStorage.getItem(`barber_last_seen_appts_${user?.id}`) || '1970-01-01'
-    const { count } = await supabase
-      .from('appointments')
-      .select('id', { count: 'exact', head: true })
-      .eq('barber_id', user.id)
-      .in('status', ['confirmed', 'pending'])
-      .gt('created_at', lastSeen)
-    if (count && count > 0) {
+    const [{ count: newCount }, { count: actionCount }] = await Promise.all([
+      supabase
+        .from('appointments')
+        .select('id', { count: 'exact', head: true })
+        .eq('barber_id', user.id)
+        .in('status', ['confirmed', 'pending'])
+        .gt('created_at', lastSeen),
+      supabase
+        .from('appointments')
+        .select('id', { count: 'exact', head: true })
+        .eq('barber_id', user.id)
+        .or('status.eq.pending,reschedule_pending.eq.true'),
+    ])
+    if ((newCount && newCount > 0) || (actionCount && actionCount > 0)) {
       setHasNewAppt(true)
     }
   }
@@ -192,6 +202,16 @@ export default function BarberPage() {
             />
           </div>
         )}
+        {isAdminBarber && visitedTabs.crew && (
+          <div className="barber-admin-embed" style={{ display: tab === 'crew' ? 'block' : 'none' }}>
+            <CrewTab />
+          </div>
+        )}
+        {isAdminBarber && visitedTabs.clients && (
+          <div className="barber-admin-embed" style={{ display: tab === 'clients' ? 'block' : 'none' }}>
+            <ClientsTab />
+          </div>
+        )}
         {tab === 'settings' && (
           <BarberSettings
             user={user}
@@ -233,13 +253,34 @@ export default function BarberPage() {
             {hasNewAppt && <span className="barber-nav-dot" style={{ background: '#ef4444' }} />}
           </button>
 
-          <button
-            className={`nav-item ${tab === 'profile' || tab === 'settings' ? 'active' : ''}`}
-            onClick={() => switchTab('profile')}
-          >
-            <PersonIcon />
-            <span>{t('barberProfileTab')}</span>
-          </button>
+          {!isAdminBarber && (
+            <button
+              className={`nav-item ${tab === 'profile' || tab === 'settings' ? 'active' : ''}`}
+              onClick={() => switchTab('profile')}
+            >
+              <PersonIcon />
+              <span>{t('barberProfileTab')}</span>
+            </button>
+          )}
+
+          {isAdminBarber && (
+            <>
+              <button
+                className={`nav-item ${tab === 'crew' ? 'active' : ''}`}
+                onClick={() => switchTab('crew')}
+              >
+                <CrewIcon />
+                <span>Crew</span>
+              </button>
+              <button
+                className={`nav-item ${tab === 'clients' ? 'active' : ''}`}
+                onClick={() => switchTab('clients')}
+              >
+                <ClientsIcon />
+                <span>Clients</span>
+              </button>
+            </>
+          )}
         </div>
       </nav>
     </div>
@@ -297,6 +338,28 @@ function ScissorsIcon() {
       <line x1="20" y1="4" x2="8.12" y2="15.88" />
       <line x1="14.47" y1="14.48" x2="20" y2="20" />
       <line x1="8.12" y1="8.12" x2="12" y2="12" />
+    </svg>
+  )
+}
+
+function CrewIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  )
+}
+
+function ClientsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <line x1="19" y1="8" x2="19" y2="14" />
+      <line x1="22" y1="11" x2="16" y2="11" />
     </svg>
   )
 }

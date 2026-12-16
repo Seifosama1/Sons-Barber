@@ -1,0 +1,152 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  /* Remove blue/grey tap highlight squares on Android WebView */
+  -webkit-tap-highlight-color: transparent;
+  /* Prevent text selection on tap for native-like feel */
+  -webkit-touch-callout: none;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  /* Prevent horizontal scroll on all devices */
+  overflow-x: hidden;
+  /* Hardware accelerated rendering for smooth 60fps scrolling on budget phones */
+  -webkit-overflow-scrolling: touch;
+  touch-action: manipulation;
+}
+
+#root {
+  width: 100vw;
+  max-width: 100vw;
+}
+
+body {
+  font-family: "Inter", sans-serif;
+  background: #0a0a0a;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+  min-height: 100dvh;
+}
+
+/* ── Rubber-band / overscroll bounce ──
+   On iOS WKWebView (Capacitor): -webkit-overflow-scrolling: touch on the
+   scroll container gives native elastic bounce.
+   On Android WebView: overscroll-behavior-y: auto allows the stretch glow.
+
+   IMPORTANT: The shell wrappers use overflow:hidden which blocks bounce from
+   reaching the viewport. So we set overscroll-behavior on html/body too,
+   and let the scroll containers themselves be the bounce surface.
+*/
+html, body {
+  overscroll-behavior-y: none;
+}
+
+.client-content,
+.admin-content {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: none;
+}
+
+/* Barber shell scrolls at body level (min-height layout) */
+.barber-shell {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* iOS Capacitor WKWebView: enable bounce on the viewport itself */
+body {
+  overflow-y: auto;
+}
+
+/* Optimize low-end GPU composition: reduce heavy blur cost on low-spec devices */
+@media (max-width: 768px) {
+  * {
+    /* Avoid expensive subpixel text antialiasing re-layouts */
+    box-sizing: border-box;
+  }
+
+  /* Replace heavy backdrop-filter blurs on budget devices with smooth solid translucency */
+  .client-nav,
+  .client-topbar,
+  .admin-topbar,
+  .admin-nav,
+  .auth-card,
+  .cs-header {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(13, 13, 13, 0.98) !important;
+  }
+
+  /* GPU layer promote navigation bars and modals for zero jank during scrolling */
+  .client-nav,
+  .admin-nav,
+  .admin-topbar {
+    transform: translateZ(0);
+    will-change: transform;
+  }
+
+  /* Suppress multi-layer heavy blurs on background decorative circles */
+  .auth-bg .bg-circle,
+  .lp-bg .lp-circle {
+    filter: blur(40px) !important;
+    will-change: auto !important;
+  }
+}
+
+/* Prevent inputs from zooming on iOS (needs font-size >= 16px) */
+input, textarea, select { font-size: max(16px, 1rem); }
+
+/* Prevent text overflow everywhere by default */
+* { word-break: break-word; }
+
+/* Global fixed top navbar for admin, barber, and client apps */
+.admin-topbar,
+.barber-topbar,
+.client-topbar {
+  position: fixed !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 50;
+  transition: transform 0.25s ease;
+}
+
+.topbar--hidden {
+  transform: translateY(-100%) !important;
+}
+
+.admin-main {
+  padding-top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+}
+
+.barber-shell,
+.client-content {
+  padding-top: calc(72px + env(safe-area-inset-top, 0px)) !important;
+}
+
+/* Global pure dark background (no golden tint) for admin, barber, and client apps */
+html,
+body,
+#root,
+.admin-shell,
+.barber-shell,
+.client-shell {
+  --bg: #0f0f0f;
+  background-color: #0f0f0f !important;
+  background-image: none !important;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0d0d0d; }
+::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #333; }
