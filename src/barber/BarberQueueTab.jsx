@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { serviceSelect, serviceUpdate, serviceInsert } from '../lib/serviceDb'
-import { queueTurnText, queueUpdateText, queueNextTurnText } from '../lib/notifText'
+import { queueTurnText, queueUpdateText, queueNextTurnText, waitlistApprovedText, waitlistRejectedText } from '../lib/notifText'
+import PinchZoomImage from '../components/PinchZoomImage'
 import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
@@ -44,6 +45,19 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
   const [adding, setAdding] = useState(false)
   const [addError, setAddError] = useState('')
 
+  // Waitlist deposit requests
+  const [pendingRequests, setPendingRequests] = useState([])
+  const [readRequestIds, setReadRequestIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`wl_read_reqs_${user?.id}`) || '[]')
+    } catch { return [] }
+  })
+  const [showRequestsModal, setShowRequestsModal] = useState(false)
+  const [viewingRequest, setViewingRequest] = useState(null)
+  const [viewingReceiptUrl, setViewingReceiptUrl] = useState('')
+  const [requestActing, setRequestActing] = useState(null)
+  const prevPendingIdsRef = useRef(null)
+
   useEffect(() => {
     if (initialOpenAdd) {
       setShowAddModal(true)
@@ -54,9 +68,16 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
   useEffect(() => {
     if (!user?.id) return
     fetchQueue()
-    const interval = setInterval(() => fetchQueue(true), 8000)
+    fetchPendingRequests()
+    const interval = setInterval(() => {
+      fetchQueue(true)
+      fetchPendingRequests()
+    }, 8000)
     const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchQueue(true)
+      if (document.visibilityState === 'visible') {
+        fetchQueue(true)
+        fetchPendingRequests()
+      }
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
@@ -69,7 +90,135 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
 
   useRealtime('waitlist', {}, () => {
     fetchQueue(true)
+    fetchPendingRequests()
   })
+
+  function playRequestChime() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(880, ctx.currentTime)
+      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.09)
+      gain.gain.setValueAtTime(0.12, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.3)
+    } catch {}
+  }
+
+  async function fetchPendingRequests() {
+    if (!user?.id) return
+    const { data } = await serviceSelect(
+      `waitlist?select=id,client_id,barber_id,status,joined_at,deposit_image_url,deposit_amount,client:client_id(id,name,phone,avatar_url)&barber_id=eq.${encodeURIComponent(user.id)}&status=eq.pending&order=joined_at.desc`
+    )
+    const list = data || []
+    if (prevPendingIdsRef.current !== null) {
+      const hasNew = list.some(r => !prevPendingIdsRef.current.has(r.id))
+      if (hasNew) playRequestChime()
+    }
+    prevPendingIdsRef.current = new Set(list.map(r => r.id))
+    setPendingRequests(list)
+  }
+
+  function markRequestRead(reqId) {
+    setReadRequestIds(prev => {
+      if (prev.includes(reqId)) return prev
+      const next = [...prev, reqId]
+      localStorage.setItem(`wl_read_reqs_${user?.id}`, JSON.stringify(next))
+      return next
+    })
+  }
+
+  async function openRequestModal(req) {
+    markRequestRead(req.id)
+    setViewingRequest(req)
+    setViewingReceiptUrl('')
+    if (!req?.deposit_image_url) return
+    if (req.deposit_image_url.startsWith('http')) {
+      setViewingReceiptUrl(req.deposit_image_url)
+      return
+    }
+    const { data } = await supabase.storage
+      .from('instapay-receipts')
+      .createSignedUrl(req.deposit_image_url, 3600)
+    if (data?.signedUrl) setViewingReceiptUrl(data.signedUrl)
+  }
+
+  async function handleAcceptRequest(req) {
+    if (!req?.id) return
+    setRequestActing('accept')
+    try {
+      await serviceUpdate('waitlist', { status: 'waiting' }, 'id', req.id)
+      const { data: waitingRows } = await serviceSelect(
+        `waitlist?select=id&barber_id=eq.${encodeURIComponent(user.id)}&status=eq.waiting&order=joined_at.asc`
+      )
+      const idx = (waitingRows || []).findIndex(r => r.id === req.id)
+      const position = idx >= 0 ? idx + 1 : (waitingRows?.length || 1)
+
+      if (req.client_id) {
+        const { title, body } = await waitlistApprovedText(req.client_id, user.name, position)
+        await serviceInsert('notifications', {
+          target_user_id: req.client_id,
+          title,
+          body,
+          type: 'next_in_queue',
+          is_read: false,
+        }).catch(() => {})
+        await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetUserId: req.client_id,
+            title,
+            body,
+            data: { type: 'next_in_queue' },
+          }),
+        }).catch(() => {})
+      }
+      setViewingRequest(null)
+      fetchPendingRequests()
+      fetchQueue(true)
+    } finally {
+      setRequestActing(null)
+    }
+  }
+
+  async function handleRejectRequest(req) {
+    if (!req?.id) return
+    setRequestActing('reject')
+    try {
+      await serviceUpdate('waitlist', { status: 'rejected' }, 'id', req.id)
+      if (req.client_id) {
+        const { title, body } = await waitlistRejectedText(req.client_id, user.phone || '')
+        await serviceInsert('notifications', {
+          target_user_id: req.client_id,
+          title,
+          body,
+          type: 'booking_rejected',
+          action_url: user.phone || null,
+          is_read: false,
+        }).catch(() => {})
+        await fetch('https://sonsbarber-app.vercel.app/api/send-fcm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetUserId: req.client_id,
+            title,
+            body,
+            data: { type: 'booking_rejected' },
+          }),
+        }).catch(() => {})
+      }
+      setViewingRequest(null)
+      fetchPendingRequests()
+    } finally {
+      setRequestActing(null)
+    }
+  }
 
   async function fetchQueue(silent = false) {
     if (!silent) setLoading(true)
@@ -485,7 +634,46 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
       {/* Header */}
       <div className="bq-header">
         <h1 className="bq-title">{t('waitlistTitle')}</h1>
-        <div className="bq-live-dot">{t('barberLiveBadge')}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <button
+            type="button"
+            aria-label="Queue Requests"
+            onClick={() => setShowRequestsModal(true)}
+            style={{
+              position: 'relative',
+              background: '#161616',
+              border: '1px solid #2a2a2a',
+              borderRadius: 10,
+              width: 38,
+              height: 38,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fff',
+              cursor: 'pointer',
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"/>
+              <polyline points="22,6 12,13 2,6"/>
+            </svg>
+            {pendingRequests.some(r => !readRequestIds.includes(r.id)) && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 5,
+                  right: 5,
+                  width: 9,
+                  height: 9,
+                  borderRadius: '50%',
+                  background: '#ef4444',
+                  boxShadow: '0 0 0 2px #161616',
+                }}
+              />
+            )}
+          </button>
+          <div className="bq-live-dot">{t('barberLiveBadge')}</div>
+        </div>
       </div>
 
       {/* Slot 1: On Chair */}
@@ -837,7 +1025,7 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
                   flexShrink: 0,
                 }}
               >
-                {checkingOut ? '...' : (skipCheckoutMenu ? 'Confirm Payment' : 'Checkout')}
+                {checkingOut ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : (skipCheckoutMenu ? 'Confirm Payment' : 'Checkout')}
               </button>
             )}
           </div>
@@ -922,6 +1110,241 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
         </div>
       )}
       {/* Admin Barber: Quick Checkout Modal */}
+      {/* Queue Deposit Requests List Modal */}
+      {showRequestsModal && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowRequestsModal(false)}>
+          <div className="modal-sheet" style={{ padding: '1.25rem', maxWidth: 440, maxHeight: '82vh', overflowY: 'auto' }}>
+            <div className="sheet-handle" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <span style={{ fontWeight: 800, fontSize: '1.08rem', color: '#fff' }}>Queue Requests</span>
+              <button
+                type="button"
+                onClick={() => setShowRequestsModal(false)}
+                style={{ background: 'transparent', border: 'none', color: '#888', fontSize: '1.2rem', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {pendingRequests.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#888', fontSize: '0.88rem' }}>
+                No pending queue requests
+              </div>
+            ) : (
+              <>
+                {/* Unread Requests */}
+                {pendingRequests.filter(r => !readRequestIds.includes(r.id)).length > 0 && (
+                  <div style={{ marginBottom: '1rem' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#c9a84c', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>
+                      Unread Requests ({pendingRequests.filter(r => !readRequestIds.includes(r.id)).length})
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                      {pendingRequests.filter(r => !readRequestIds.includes(r.id)).map(req => (
+                        <div
+                          key={req.id}
+                          onClick={() => openRequestModal(req)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                            padding: '0.85rem 0.95rem',
+                            borderRadius: 14,
+                            background: 'linear-gradient(135deg, rgba(201,168,76,0.16), rgba(201,168,76,0.06))',
+                            border: '1px solid rgba(201,168,76,0.45)',
+                            cursor: 'pointer',
+                            transition: 'transform 0.12s ease, background 0.12s ease',
+                          }}
+                          onTouchStart={e => { e.currentTarget.style.transform = 'scale(0.97)' }}
+                          onTouchEnd={e => { e.currentTarget.style.transform = 'scale(1)' }}
+                          onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.97)' }}
+                          onMouseUp={e => { e.currentTarget.style.transform = 'scale(1)' }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#fff' }}>
+                              {req.client?.name || 'Client'}
+                            </span>
+                            <span style={{ fontSize: '0.76rem', color: '#ccc' }}>
+                              {req.client?.phone || ''} · {req.deposit_amount || 30} EGP
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="View Request"
+                            onClick={e => { e.stopPropagation(); openRequestModal(req) }}
+                            style={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: 12,
+                              background: '#c9a84c',
+                              color: '#000',
+                              border: 'none',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                              <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Read Requests */}
+                {pendingRequests.filter(r => readRequestIds.includes(r.id)).length > 0 && (
+                  <div>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#777', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>
+                      Read Requests ({pendingRequests.filter(r => readRequestIds.includes(r.id)).length})
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                      {pendingRequests.filter(r => readRequestIds.includes(r.id)).map(req => (
+                        <div
+                          key={req.id}
+                          onClick={() => openRequestModal(req)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                            padding: '0.8rem 0.95rem',
+                            borderRadius: 14,
+                            background: '#141414',
+                            border: '1px solid #242424',
+                            opacity: 0.78,
+                            cursor: 'pointer',
+                            transition: 'transform 0.12s ease, opacity 0.12s ease',
+                          }}
+                          onTouchStart={e => { e.currentTarget.style.transform = 'scale(0.97)' }}
+                          onTouchEnd={e => { e.currentTarget.style.transform = 'scale(1)' }}
+                          onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.97)' }}
+                          onMouseUp={e => { e.currentTarget.style.transform = 'scale(1)' }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <span style={{ fontWeight: 600, fontSize: '0.92rem', color: '#ccc' }}>
+                              {req.client?.name || 'Client'}
+                            </span>
+                            <span style={{ fontSize: '0.75rem', color: '#777' }}>
+                              {req.client?.phone || ''} · {req.deposit_amount || 30} EGP
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="View Request"
+                            onClick={e => { e.stopPropagation(); openRequestModal(req) }}
+                            style={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: 12,
+                              background: '#222',
+                              color: '#ccc',
+                              border: '1px solid #333',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                              <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Single Request Review Modal */}
+      {viewingRequest && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !requestActing && setViewingRequest(null)}>
+          <div className="modal-sheet" style={{ padding: '1.25rem', maxWidth: 440 }}>
+            <div className="sheet-handle" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#fff' }}>
+                  {viewingRequest.client?.name || 'Client'}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#999' }}>
+                  {viewingRequest.client?.phone || ''} · {viewingRequest.deposit_amount || 30} EGP
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={!!requestActing}
+                onClick={() => setViewingRequest(null)}
+                style={{ background: 'transparent', border: 'none', color: '#888', fontSize: '1.2rem', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ marginBottom: '1rem' }}>
+              <PinchZoomImage
+                src={viewingReceiptUrl}
+                alt="Deposit screenshot"
+              />
+              <div style={{ fontSize: '0.72rem', color: '#777', textAlign: 'center', marginTop: 6 }}>
+                Pinch or double-tap to zoom
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                type="button"
+                disabled={!!requestActing}
+                onClick={() => handleRejectRequest(viewingRequest)}
+                style={{
+                  flex: 1,
+                  padding: '0.85rem',
+                  borderRadius: 12,
+                  background: 'rgba(239,68,68,0.14)',
+                  border: '1px solid rgba(239,68,68,0.4)',
+                  color: '#ef4444',
+                  fontWeight: 800,
+                  cursor: requestActing ? 'not-allowed' : 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                {requestActing === 'reject' ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : 'Reject'}
+              </button>
+              <button
+                type="button"
+                disabled={!!requestActing}
+                onClick={() => handleAcceptRequest(viewingRequest)}
+                style={{
+                  flex: 1.5,
+                  padding: '0.85rem',
+                  borderRadius: 12,
+                  background: 'linear-gradient(135deg, #2ecc71, #27ae60)',
+                  border: 'none',
+                  color: '#000',
+                  fontWeight: 800,
+                  cursor: requestActing ? 'not-allowed' : 'pointer',
+                  fontFamily: 'inherit',
+                  boxShadow: '0 4px 14px rgba(46,204,113,0.35)',
+                }}
+              >
+                {requestActing === 'accept' ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : 'Accept'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {checkoutOpen && pendingPayment && (
         <div
           style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.82)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}

@@ -157,21 +157,23 @@ function NotifItem({ n, user, t, onRated, lang }) {
         <div className="cn-item-msg">{body}</div>
 
         {isPhoneLink && (
-          <div className="cn-action-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
+          <div className="cn-action-row" style={{ display: 'flex', flexWrap: 'nowrap', gap: '8px', marginTop: '0.65rem', width: '100%' }}>
             <a
               href={getWhatsAppUrl(n.action_url)}
               target="_blank"
               rel="noopener noreferrer"
               className="cn-whatsapp-btn"
+              style={{ flex: 1.3, minWidth: 0, justifyContent: 'center', padding: '0.6rem 0.5rem', fontSize: '0.8rem', fontWeight: 700, borderRadius: 12, minHeight: 40, display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}
             >
               <WhatsAppIcon /> {t('whatsappAdmin')}
             </a>
-            <a href={`tel:${n.action_url}`} className="cn-call-btn">
-              {t('callUs')} {n.action_url}
+            <a
+              href={`tel:${n.action_url}`}
+              className="cn-call-btn"
+              style={{ flex: 1, minWidth: 0, justifyContent: 'center', padding: '0.6rem 0.5rem', fontSize: '0.8rem', fontWeight: 700, borderRadius: 12, minHeight: 40, display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}
+            >
+              {t('callUs')}
             </a>
-            <button className="cn-copy-btn" onClick={() => navigator.clipboard.writeText(n.action_url)}>
-              <CopyIcon /> {t('copyBtn')}
-            </button>
           </div>
         )}
 

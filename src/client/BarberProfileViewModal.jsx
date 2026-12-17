@@ -40,13 +40,39 @@ export default function BarberProfileViewModal({ barber, onClose, currentUserId,
   const pinchRef = React.useRef({ dist: 0, scale: 1 })
   const [showAvatarZoom, setShowAvatarZoom] = useState(false)
   const [showBooking, setShowBooking] = useState(false)
+  const [isBooked, setIsBooked] = useState(false)
+  const [queueStatus, setQueueStatus] = useState(null)
 
   useEffect(() => {
     if (barber?.id) {
       fetchBarberDetails()
       fetchBarberPosts()
+      fetchClientBarberStatus()
     }
   }, [barber?.id, currentUserId])
+
+  async function fetchClientBarberStatus() {
+    if (!currentUserId || !barber?.id) return
+    const [{ data: appts }, { data: wl }] = await Promise.all([
+      supabase
+        .from('appointments')
+        .select('id')
+        .eq('client_id', currentUserId)
+        .eq('barber_id', barber.id)
+        .in('status', ['pending', 'confirmed'])
+        .gte('scheduled_at', new Date().toISOString())
+        .limit(1),
+      supabase
+        .from('waitlist')
+        .select('status')
+        .eq('client_id', currentUserId)
+        .eq('barber_id', barber.id)
+        .in('status', ['pending', 'waiting', 'in_service'])
+        .limit(1),
+    ])
+    setIsBooked((appts?.length || 0) > 0)
+    setQueueStatus(wl?.[0]?.status || null)
+  }
 
   async function fetchBarberDetails() {
     const { data } = await supabase
@@ -375,96 +401,129 @@ export default function BarberProfileViewModal({ barber, onClose, currentUserId,
           ))}
         </div>
 
-        {/* Social icons — circles */}
-        {(profile.tiktok_url || profile.instagram_url || profile.whatsapp_phone) && (
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
-            {profile.tiktok_url && (
-              <a href={profile.tiktok_url} target="_blank" rel="noreferrer"
-                style={{
-                  width: 50, height: 50, borderRadius: '50%',
-                  background: '#111', border: '1px solid #2a2a2a',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: '#fff', textDecoration: 'none',
-                }}>
-                {/* TikTok icon */}
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/>
-                </svg>
-              </a>
-            )}
-            {profile.instagram_url && (
-              <a href={profile.instagram_url} target="_blank" rel="noreferrer"
-                style={{
-                  width: 50, height: 50, borderRadius: '50%',
-                  background: 'linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: '#fff', textDecoration: 'none',
-                }}>
-                {/* Instagram icon */}
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-                  <circle cx="12" cy="12" r="4"/>
-                  <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
-                </svg>
-              </a>
-            )}
-            {profile.whatsapp_phone && (
-              <a href={getWhatsAppUrl(profile.whatsapp_phone)} target="_blank" rel="noreferrer"
-                style={{
-                  width: 50, height: 50, borderRadius: '50%',
-                  background: '#25D366',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: '#fff', textDecoration: 'none',
-                }}>
-                {/* WhatsApp icon */}
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>
-                </svg>
-              </a>
-            )}
-          </div>
-        )}
+        {/* Social icons */}
+        {(() => {
+          const socialCount = [profile.tiktok_url, profile.instagram_url, profile.whatsapp_phone].filter(Boolean).length
+          if (socialCount === 0) return null
+          const socialWidth = socialCount === 1 ? '90%' : socialCount === 2 ? '40%' : '30%'
+          return (
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+              {profile.tiktok_url && (
+                <a href={profile.tiktok_url} target="_blank" rel="noreferrer"
+                  style={{
+                    width: socialWidth, height: 46, borderRadius: 14,
+                    background: '#111', border: '1px solid #2a2a2a',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#fff', textDecoration: 'none',
+                  }}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/>
+                  </svg>
+                </a>
+              )}
+              {profile.instagram_url && (
+                <a href={profile.instagram_url} target="_blank" rel="noreferrer"
+                  style={{
+                    width: socialWidth, height: 46, borderRadius: 14,
+                    background: 'linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#fff', textDecoration: 'none',
+                  }}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+                    <circle cx="12" cy="12" r="4"/>
+                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+                  </svg>
+                </a>
+              )}
+              {profile.whatsapp_phone && (
+                <a href={getWhatsAppUrl(profile.whatsapp_phone)} target="_blank" rel="noreferrer"
+                  style={{
+                    width: socialWidth, height: 46, borderRadius: 14,
+                    background: '#25D366',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#fff', textDecoration: 'none',
+                  }}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>
+                  </svg>
+                </a>
+              )}
+            </div>
+          )
+        })()}
 
         {/* Action buttons */}
-        <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.65rem', marginBottom: '1.5rem' }}>
           <button
-            onClick={() => setShowBooking(true)}
+            onClick={() => !isBooked && setShowBooking(true)}
+            disabled={isBooked}
             style={{
               flex: 1,
-              padding: '0.75rem',
-              borderRadius: 14,
-              background: 'linear-gradient(135deg, #c9a84c, #e8c96d)',
-              border: 'none',
-              color: '#000',
+              padding: '0.8rem 0.9rem',
+              borderRadius: 16,
+              background: isBooked ? '#16140c' : 'linear-gradient(135deg, #c9a84c, #e8c96d)',
+              border: isBooked ? '1px solid rgba(201,168,76,0.35)' : 'none',
+              color: isBooked ? '#e8c96d' : '#000',
               fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
+              fontSize: '0.84rem',
+              cursor: isBooked ? 'default' : 'pointer',
               whiteSpace: 'nowrap',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              boxShadow: isBooked ? 'none' : '0 4px 16px rgba(201,168,76,0.25)',
             }}
           >
-            {lang === 'ar' ? 'احجز موعد' : 'Book an appointment'}
+            {isBooked ? (
+              <>
+                <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'rgba(201,168,76,0.2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#e8c96d" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <span>{lang === 'ar' ? 'تم الحجز' : 'Booked'}</span>
+              </>
+            ) : (
+              <span>{lang === 'ar' ? 'احجز موعد' : 'Book an appointment'}</span>
+            )}
           </button>
           <button
             onClick={() => { onClose(); if (onNavigateTab) onNavigateTab('waitlist') }}
             style={{
               flex: 1,
-              padding: '0.75rem',
-              borderRadius: 14,
-              background: '#111',
-              border: '1px solid #2a2a2a',
-              color: '#fff',
+              padding: '0.8rem 0.9rem',
+              borderRadius: 16,
+              background: queueStatus === 'pending' ? '#17140b' : queueStatus ? '#0c1810' : '#141414',
+              border: queueStatus === 'pending' ? '1px solid rgba(201,168,76,0.35)' : queueStatus ? '1px solid rgba(34,197,94,0.35)' : '1px solid #262626',
+              color: queueStatus === 'pending' ? '#e8c96d' : queueStatus ? '#4ade80' : '#fff',
               fontWeight: 700,
-              fontSize: '0.82rem',
+              fontSize: '0.84rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 6,
+              gap: 8,
               whiteSpace: 'nowrap',
             }}
           >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block', flexShrink: 0 }} />
-            {lang === 'ar' ? 'انضم للطابور' : 'Join live queue'}
+            {queueStatus === 'pending' ? (
+              <>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#e8c96d', display: 'inline-block', flexShrink: 0 }} />
+                <span>{lang === 'ar' ? 'قيد المراجعة' : 'Pending Review'}</span>
+              </>
+            ) : queueStatus ? (
+              <>
+                <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'rgba(34,197,94,0.18)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#4ade80" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <span>{lang === 'ar' ? 'مسجل' : 'Registered'}</span>
+              </>
+            ) : (
+              <>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block', flexShrink: 0 }} />
+                <span>{lang === 'ar' ? 'انضم للطابور' : 'Join live queue'}</span>
+              </>
+            )}
           </button>
         </div>
 
@@ -582,7 +641,7 @@ export default function BarberProfileViewModal({ barber, onClose, currentUserId,
                 />
               )}
             </div>
-            <div style={{ padding: '0.85rem 1rem', background: '#111', borderTop: '1px solid #222', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ padding: '0.85rem 1rem', background: '#111', borderTop: '1px solid #222', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, direction: lang === 'en' ? 'ltr' : 'rtl' }}>
               <div style={{ color: '#eee', fontSize: '0.88rem', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{previewMedia.caption || t('bpvDefaultCaption')}</div>
               {previewMedia.post && (
                 <button className={`bp-like-btn ${likedPosts[previewMedia.id] ? 'liked' : ''} ${animatingHeart === previewMedia.id ? 'animating' : ''}`} onClick={e => { e.stopPropagation(); toggleLike(previewMedia.post) }}>

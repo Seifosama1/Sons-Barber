@@ -5,6 +5,7 @@ import { barberQueueJoinText, barberQueueRequestText } from '../lib/notifText'
 import { toWebP } from '../lib/storageUpload'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
+import { useConfirm } from '../context/ConfirmContext'
 import { isShopCurrentlyOpen } from '../lib/shopHours'
 import Toast from '../components/Toast'
 import { ClientWaitlistSkeleton } from '../components/ClientSkeletons'
@@ -12,6 +13,8 @@ import { checkQueueJoinLimit } from '../lib/rateLimit'
 
 export default function ClientWaitlist({ user }) {
   const { t, lang } = useLang()
+  const { askConfirm } = useConfirm()
+  const prevStatusByBarberRef = useRef({})
   const [depositBarber, setDepositBarber] = useState(null)
   const [depositReceipt, setDepositReceipt] = useState(null)
   const [depositPreview, setDepositPreview] = useState(null)
@@ -71,7 +74,15 @@ export default function ClientWaitlist({ user }) {
       let myQueueIndex = -1
       if (myEntry?.status === 'waiting') {
         myQueueIndex = waitingEntries.findIndex(e => e.id === myEntry.id || e.client_id === user.id)
+        if (prevStatusByBarberRef.current[b.id] === 'pending') {
+          const pos = myQueueIndex >= 0 ? myQueueIndex + 1 : 1
+          setToast({
+            msg: lang === 'en' ? `Request accepted, you are #${pos}` : `تم قبول طلبك، دورك رقم #${pos}`,
+            type: 'success',
+          })
+        }
       }
+      prevStatusByBarberRef.current[b.id] = myEntry?.status || null
 
       map[b.id] = {
         waiting:      waitingEntries.length,
@@ -174,6 +185,14 @@ export default function ClientWaitlist({ user }) {
 
   async function leaveWaitlist(entryId) {
     if (leaving === entryId) return   // already in-flight
+    const ok = await askConfirm({
+      title: lang === 'en' ? 'Cancel Queue?' : 'إلغاء الدور؟',
+      message: lang === 'en' ? 'Are you sure you want to cancel?' : 'هل أنت متأكد أنك تريد إلغاء دورك؟',
+      confirmText: lang === 'en' ? 'Yes, Cancel' : 'نعم، إلغاء',
+      cancelText: lang === 'en' ? 'Keep' : 'الاحتفاظ',
+      type: 'danger',
+    })
+    if (!ok) return
     setLeaving(entryId)
     await supabase.from('waitlist').update({ status: 'left' }).eq('id', entryId)
     setLeaving(null)

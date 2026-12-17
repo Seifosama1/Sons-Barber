@@ -150,3 +150,25 @@ body,
 ::-webkit-scrollbar-track { background: #0d0d0d; }
 ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #333; }
+
+/* Tactile tap/press feedback for buttons and interactive cards */
+button:not(:disabled),
+a[class*="btn"],
+.cb-card,
+.cw-barber-card,
+.ch-quick-row,
+.bp-post-card {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, opacity 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled):active,
+a[class*="btn"]:active,
+.cb-card:active,
+.cw-barber-card:active,
+.ch-quick-row:active,
+.bp-post-card:active,
+.tap-bounce {
+  transform: scale(0.96);
+  filter: brightness(0.93);
+}

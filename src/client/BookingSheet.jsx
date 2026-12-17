@@ -33,6 +33,7 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
   const [error, setError]         = useState('')
   const [pendingAppt, setPendingAppt] = useState(null) // existing pending booking
   const [checkingPending, setCheckingPending] = useState(true)
+  const [cancellingPending, setCancellingPending] = useState(false)
   const days = getNext14Days()
 
   const daysArr = t('days') || ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
@@ -261,9 +262,23 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
                 ? 'لا يمكنك إرسال طلب حجز جديد حتى يتم قبول أو رفض طلبك الحالي.'
                 : 'You cannot submit a new booking request until your current pending request is accepted or rejected.'}
             </div>
-            <button onClick={onClose} style={{ width: '100%', padding: '0.85rem', borderRadius: 14, background: 'var(--bg-card2)', border: '1px solid var(--border)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-              {lang === 'ar' ? 'حسناً' : 'Got it'}
-            </button>
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                onClick={async () => {
+                  setCancellingPending(true)
+                  await supabase.from('appointments').delete().eq('id', pendingAppt.id)
+                  setPendingAppt(null)
+                  setCancellingPending(false)
+                }}
+                disabled={cancellingPending}
+                style={{ flex: 1, padding: '0.85rem', borderRadius: 14, background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.4)', color: '#ef4444', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                {cancellingPending ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : (lang === 'ar' ? 'إلغاء الطلب' : 'Cancel Request')}
+              </button>
+              <button onClick={onClose} style={{ flex: 1, padding: '0.85rem', borderRadius: 14, background: 'var(--bg-card2)', border: '1px solid var(--border)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {lang === 'ar' ? 'حسناً' : 'Got it'}
+              </button>
+            </div>
           </div>
         ) : (<>
 

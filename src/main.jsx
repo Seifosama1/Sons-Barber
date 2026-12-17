@@ -6,6 +6,16 @@ import { initRubberBandOverscroll } from './lib/rubberBand'
 
 initRubberBandOverscroll()
 
+// Ensure fast taps still complete the press-and-release animation
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('button:not(:disabled), a[class*="btn"], .cb-card, .cw-barber-card, .ch-quick-row, .bp-post-card')
+    if (!el) return
+    el.classList.add('tap-bounce')
+    setTimeout(() => el.classList.remove('tap-bounce'), 180)
+  }, { passive: true })
+}
+
 // Register Service Worker with instant auto-update mechanism ONLY in web browsers, never in native APK
 const isNativeApp = window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:'
 

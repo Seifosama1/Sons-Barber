@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import { parsePostLikes } from '../client/BarberProfileViewModal'
 import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
+import PinchZoomImage from '../components/PinchZoomImage'
 import { BarberProfileSkeleton } from '../components/ClientSkeletons'
 
 export default function BarberProfileTab({ user, initialOpenAddPost, onResetInitialOpenAddPost, onOpenSettings }) {
@@ -733,17 +734,7 @@ export default function BarberProfileTab({ user, initialOpenAddPost, onResetInit
                   style={{ width: '100%', maxHeight: '68vh', objectFit: 'contain' }}
                 />
               ) : (
-                <img
-                  src={previewMedia.url}
-                  alt="Preview"
-                  style={{
-                    width: '100%',
-                    maxHeight: '68vh',
-                    objectFit: 'contain',
-                    transform: `scale(${zoomScale})`,
-                    transition: 'transform 0.3s ease',
-                  }}
-                />
+                <PinchZoomImage src={previewMedia.url} alt="Preview" />
               )}
             </div>
 

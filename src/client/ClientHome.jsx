@@ -29,6 +29,7 @@ export default function ClientHome({ user, onNavigateTab }) {
 
   // Next appointment state (copied from ClientProfile)
   const [nextAppt, setNextAppt]               = useState(null)
+  const [myQueueInfo, setMyQueueInfo]         = useState(null)
   const [showReschedule, setShowReschedule]   = useState(false)
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
   const [cancellingAppt, setCancellingAppt]   = useState(false)
@@ -184,9 +185,9 @@ export default function ClientHome({ user, onNavigateTab }) {
     if (!user?.id) return
     const { data, error } = await supabase
       .from('appointments')
-      .select('id, barber_id, scheduled_at, reschedule_pending, rescheduled_at, barber:barber_id(name), services(name, price)')
+      .select('id, barber_id, status, scheduled_at, reschedule_pending, rescheduled_at, selected_services, total_price, barber:barber_id(name), services(name, price)')
       .eq('client_id', user.id)
-      .eq('status', 'confirmed')
+      .in('status', ['confirmed', 'pending'])
       .gte('scheduled_at', new Date().toISOString())
       .order('scheduled_at', { ascending: true })
       .limit(1)
@@ -194,6 +195,30 @@ export default function ClientHome({ user, onNavigateTab }) {
     if (error) console.error('[ClientHome] nextAppt fetch error:', error)
     setNextAppt(data || null)
   }
+
+  async function fetchMyQueueInfo() {
+    if (!user?.id) return
+    const { data: myRows } = await serviceSelect(
+      `waitlist?select=id,barber_id,status,barber:barber_id(name)&client_id=eq.${encodeURIComponent(user.id)}&status=in.(pending,waiting,in_service)&order=joined_at.desc&limit=1`
+    )
+    const entry = myRows?.[0]
+    if (!entry) { setMyQueueInfo(null); return }
+    if (entry.status === 'waiting') {
+      const { data: allWaiting } = await serviceSelect(
+        `waitlist?select=id&barber_id=eq.${encodeURIComponent(entry.barber_id)}&status=eq.waiting&order=joined_at.asc`
+      )
+      const idx = (allWaiting || []).findIndex(r => r.id === entry.id)
+      setMyQueueInfo({ status: 'waiting', position: idx >= 0 ? idx + 1 : 1, barberName: entry.barber?.name || '' })
+    } else {
+      setMyQueueInfo({ status: entry.status, position: null, barberName: entry.barber?.name || '' })
+    }
+  }
+
+  useEffect(() => {
+    fetchMyQueueInfo()
+  }, [user?.id])
+
+  useRealtime('waitlist', {}, () => fetchMyQueueInfo())
 
   async function handleCancelAppt() {
     if (!nextAppt) return
@@ -356,6 +381,7 @@ export default function ClientHome({ user, onNavigateTab }) {
               <div className="ch-next-appt-actions">
                 <button
                   className="ch-next-appt-reschedule"
+                  style={{ whiteSpace: 'nowrap', paddingLeft: '0.6rem', paddingRight: '0.6rem' }}
                   onClick={() => {
                     if (nextAppt.reschedule_pending) {
                       setToast({ msg: lang === 'ar' ? 'لديك طلب إعادة جدولة قيد المراجعة' : 'You already have a reschedule request under review', type: 'info' })
@@ -445,11 +471,28 @@ export default function ClientHome({ user, onNavigateTab }) {
         <button
           className="ch-quick-row"
           onClick={() => onNavigateTab ? onNavigateTab('waitlist') : null}
+          style={myQueueInfo ? {
+            borderColor: myQueueInfo.status === 'pending' ? 'rgba(201,168,76,0.45)' : 'rgba(34,197,94,0.45)',
+            background: myQueueInfo.status === 'pending' ? 'rgba(201,168,76,0.08)' : 'rgba(34,197,94,0.08)',
+          } : undefined}
         >
           <div className="ch-quick-row-left">
-            <span style={{ color: 'var(--gold)', display: 'flex' }}><QueueIconSm /></span>
+            <span style={{ color: myQueueInfo?.status === 'waiting' || myQueueInfo?.status === 'in_service' ? '#22c55e' : 'var(--gold)', display: 'flex' }}><QueueIconSm /></span>
             <div className="ch-quick-row-text">
-              <span className="ch-quick-row-title">{lang === 'ar' ? 'انضم لقائمة الانتظار' : 'Join the live queue'}</span>
+              <span className="ch-quick-row-title">
+                {myQueueInfo?.status === 'in_service'
+                  ? (lang === 'ar' ? 'دورك على الكرسي الآن!' : 'On the chair now!')
+                  : myQueueInfo?.status === 'waiting'
+                    ? (lang === 'ar' ? `أنت رقم #${myQueueInfo.position} في الطابور` : `You are #${myQueueInfo.position} in queue`)
+                    : myQueueInfo?.status === 'pending'
+                      ? (lang === 'ar' ? 'طلب الطابور قيد المراجعة' : 'Queue request pending')
+                      : (lang === 'ar' ? 'انضم لقائمة الانتظار' : 'Join the live queue')}
+              </span>
+              {myQueueInfo?.barberName && (
+                <span className="ch-quick-row-sub">
+                  {lang === 'ar' ? `مع ${myQueueInfo.barberName}` : `with ${myQueueInfo.barberName}`}
+                </span>
+              )}
             </div>
           </div>
           <ChevronRightIcon />
