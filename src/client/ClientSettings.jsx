@@ -407,7 +407,7 @@ export default function ClientSettings({ user, onBack }) {
             style={{ flexDirection: lang === 'en' ? 'row-reverse' : 'row', direction: lang === 'en' ? 'ltr' : 'rtl' }}
           >
             <button type="submit" className="cs-contact-send-btn" title={t('settingsContactUs')}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: lang === 'en' ? 'scaleX(-1)' : 'none' }}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: lang === 'en' ? 'none' : 'scaleX(-1)' }}>
                 <line x1="19" y1="12" x2="5" y2="12" />
                 <polyline points="12 5 19 12 12 19" />
               </svg>
