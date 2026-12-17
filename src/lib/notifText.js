@@ -70,3 +70,32 @@ export async function barberQueueJoinText(barberId, clientName, othersCount = 0)
       : `انضم ${name} إلى طابورك.`
   }
 }
+
+export async function barberQueueRequestText(barberId, clientName, othersCount = 0) {
+  const lang = await getClientLang(barberId)
+  const name = clientName || (lang === 'en' ? 'A client' : 'عميل')
+  if (lang === 'en') {
+    return {
+      title: 'New Queue Request',
+      body: `${name} has requested to join your queue (${othersCount} ${othersCount === 1 ? 'other' : 'others'} waiting).`
+    }
+  }
+  return {
+    title: 'طلب انضمام للطابور',
+    body: `طلب ${name} الانضمام إلى طابورك (${othersCount} في الانتظار).`
+  }
+}
+
+export async function waitlistApprovedText(clientId, barberName, position) {
+  const lang = await getClientLang(clientId)
+  return lang === 'en'
+    ? { title: 'Queue Request Accepted ✓', body: `Your request to join ${barberName || 'your barber'}'s queue was accepted, you are #${position}.` }
+    : { title: 'تم قبول طلب الطابور ✓', body: `تم قبول طلبك للانضمام لطابور ${barberName || 'الحلاق'}، دورك رقم #${position}.` }
+}
+
+export async function waitlistRejectedText(clientId, adminPhone) {
+  const lang = await getClientLang(clientId)
+  return lang === 'en'
+    ? { title: 'Queue Request Rejected', body: `Unfortunately your queue request was rejected. Contact us: ${adminPhone}` }
+    : { title: 'تم رفض طلب الطابور', body: `للأسف تم رفض طلب الانضمام للطابور. تواصل معنا على: ${adminPhone}` }
+}

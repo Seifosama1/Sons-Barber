@@ -20,6 +20,7 @@ export default function BarberSettings({ user, onBack }) {
 
   // Privacy toggle (Hide live queue count from clients)
   const [hideQueueCount, setHideQueueCount] = useState(false)
+  const [noWaitlistDeposit, setNoWaitlistDeposit] = useState(false)
   const [savingPrivacy, setSavingPrivacy] = useState(false)
 
   // Password fields
@@ -38,7 +39,7 @@ export default function BarberSettings({ user, onBack }) {
     async function loadSetting() {
       const { data } = await supabase
         .from('profiles')
-        .select('hide_queue_count')
+        .select('hide_queue_count, no_waitlist_deposit')
         .eq('id', user.id)
         .single()
       if (data?.hide_queue_count !== undefined && data?.hide_queue_count !== null) {
@@ -47,6 +48,13 @@ export default function BarberSettings({ user, onBack }) {
       } else {
         const stored = localStorage.getItem(`barber_hide_queue_${user.id}`)
         setHideQueueCount(stored === 'true')
+      }
+      if (data?.no_waitlist_deposit !== undefined && data?.no_waitlist_deposit !== null) {
+        setNoWaitlistDeposit(data.no_waitlist_deposit)
+        localStorage.setItem(`barber_no_deposit_${user.id}`, data.no_waitlist_deposit.toString())
+      } else {
+        const storedDep = localStorage.getItem(`barber_no_deposit_${user.id}`)
+        setNoWaitlistDeposit(storedDep === 'true')
       }
     }
     loadSetting()
@@ -67,6 +75,15 @@ export default function BarberSettings({ user, onBack }) {
     setSavingPrivacy(false)
 
     setToast({ msg: val ? t('settingsBarberHideQueueDesc') : t('settingsPassUpdated'), type: 'success' })
+  }
+
+  async function handleToggleNoWaitlistDeposit(val) {
+    setNoWaitlistDeposit(val)
+    setSavingPrivacy(true)
+    localStorage.setItem(`barber_no_deposit_${user?.id}`, val.toString())
+    await serviceUpdate('profiles', { no_waitlist_deposit: val }, 'id', user.id)
+    setSavingPrivacy(false)
+    setToast({ msg: lang === 'en' ? 'Waitlist deposit preference updated' : 'تم تحديث إعداد عربون الانتظار', type: 'success' })
   }
 
   async function handleUpdatePassword(e) {
@@ -255,6 +272,28 @@ export default function BarberSettings({ user, onBack }) {
               <span className="cs-notif-label">{t('settingsBarberHideQueueCount')}</span>
               <span style={{ fontSize: '0.74rem', color: '#888', lineHeight: '1.4' }}>
                 {t('settingsBarberHideQueueDesc')}
+              </span>
+            </div>
+          </div>
+
+          <div className="cs-notif-row" style={{ alignItems: 'flex-start', marginTop: '0.85rem', paddingTop: '0.85rem', borderTop: '1px solid var(--border, #222)' }}>
+            <label className="cs-toggle" style={{ marginTop: '2px' }}>
+              <input
+                type="checkbox"
+                checked={noWaitlistDeposit}
+                disabled={savingPrivacy}
+                onChange={(e) => handleToggleNoWaitlistDeposit(e.target.checked)}
+              />
+              <span className="cs-toggle-slider" />
+            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <span className="cs-notif-label">
+                {lang === 'en' ? 'No deposit before joining waitlist' : 'بدون عربون قبل الانضمام للطابور'}
+              </span>
+              <span style={{ fontSize: '0.74rem', color: '#888', lineHeight: '1.4' }}>
+                {lang === 'en'
+                  ? 'When checked, clients can join your live queue directly without paying the 30 EGP deposit.'
+                  : 'عند التفعيل، يمكن للعملاء الانضمام لطابورك مباشرة بدون دفع عربون 30 ج.م.'}
               </span>
             </div>
           </div>

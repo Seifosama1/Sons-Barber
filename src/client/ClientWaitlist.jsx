@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { serviceInsert, serviceSelect } from '../lib/serviceDb'
-import { barberQueueJoinText } from '../lib/notifText'
+import { barberQueueJoinText, barberQueueRequestText } from '../lib/notifText'
+import { toWebP } from '../lib/storageUpload'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
 import { isShopCurrentlyOpen } from '../lib/shopHours'
@@ -10,7 +11,12 @@ import { ClientWaitlistSkeleton } from '../components/ClientSkeletons'
 import { checkQueueJoinLimit } from '../lib/rateLimit'
 
 export default function ClientWaitlist({ user }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const [depositBarber, setDepositBarber] = useState(null)
+  const [depositReceipt, setDepositReceipt] = useState(null)
+  const [depositPreview, setDepositPreview] = useState(null)
+  const [depositSubmitting, setDepositSubmitting] = useState(false)
+  const [depositError, setDepositError] = useState('')
   const [barbers, setBarbers]         = useState([])
   const [waitlistMap, setWaitlistMap] = useState({})
   const [loading, setLoading]         = useState(true)
@@ -30,7 +36,7 @@ export default function ClientWaitlist({ user }) {
   async function fetchAll() {
     const { data: barberData } = await supabase
       .from('profiles')
-      .select('id, name, is_active, avatar_url, on_seat_client_id, hide_queue_count')
+      .select('id, name, is_active, avatar_url, on_seat_client_id, hide_queue_count, no_waitlist_deposit')
       .eq('role', 'barber')
       .order('created_at')
 
@@ -43,7 +49,7 @@ export default function ClientWaitlist({ user }) {
         .from('waitlist')
         .select('id, barber_id, status, joined_at')
         .eq('client_id', user.id)
-        .in('status', ['waiting', 'in_service'])
+        .in('status', ['pending', 'waiting', 'in_service'])
         .order('joined_at', { ascending: false }),
     ])
 
@@ -109,6 +115,14 @@ export default function ClientWaitlist({ user }) {
       return
     }
 
+    if (!barber.no_waitlist_deposit) {
+      setDepositBarber(barber)
+      setDepositReceipt(null)
+      setDepositPreview(null)
+      setDepositError('')
+      return
+    }
+
     setJoining(barber.id)
 
     // Read state BEFORE insert to decide the right toast
@@ -166,6 +180,74 @@ export default function ClientWaitlist({ user }) {
     fetchAll()
   }
 
+  async function handleDepositFileChange(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const webpBlob = await toWebP(file)
+    setDepositReceipt(webpBlob)
+    setDepositPreview(URL.createObjectURL(webpBlob))
+    setDepositError('')
+  }
+
+  async function confirmDepositJoin() {
+    if (!depositBarber || !depositReceipt) {
+      setDepositError(lang === 'en' ? 'Please attach the transaction screenshot first.' : 'يرجى إرفاق صورة التحويل أولاً.')
+      return
+    }
+    setDepositSubmitting(true)
+    setDepositError('')
+
+    const path = `${user.id}/wl_${Date.now()}.webp`
+    const { error: uploadErr } = await supabase.storage
+      .from('instapay-receipts')
+      .upload(path, depositReceipt, { upsert: true, contentType: 'image/webp' })
+
+    if (uploadErr) {
+      setDepositError(uploadErr.message)
+      setDepositSubmitting(false)
+      return
+    }
+
+    const { error: insertErr } = await supabase.from('waitlist').insert({
+      barber_id: depositBarber.id,
+      client_id: user.id,
+      status: 'pending',
+      deposit_image_url: path,
+      deposit_amount: 30,
+    })
+
+    if (insertErr) {
+      setDepositError(insertErr.message)
+      setDepositSubmitting(false)
+      return
+    }
+
+    const { data: waitingRows } = await serviceSelect(
+      `waitlist?select=id,client_id&barber_id=eq.${encodeURIComponent(depositBarber.id)}&status=eq.waiting`
+    )
+    const waitingCount = (waitingRows || []).filter(r => r.client_id !== user.id).length
+
+    barberQueueRequestText(depositBarber.id, user.name, waitingCount)
+      .then(({ title, body }) =>
+        serviceInsert('notifications', {
+          target_user_id: depositBarber.id,
+          title,
+          body,
+          type: 'next_in_queue',
+          is_read: false,
+        })
+      )
+      .catch(() => {})
+
+    setDepositSubmitting(false)
+    setDepositBarber(null)
+    setToast({
+      msg: lang === 'en' ? 'Request sent, we will notify you soon.' : 'تم إرسال الطلب، سنبلغك قريباً.',
+      type: 'success',
+    })
+    fetchAll()
+  }
+
   // Badge shown on the barber card
   function getBadge(info) {
     if (!info) return null
@@ -219,6 +301,7 @@ export default function ClientWaitlist({ user }) {
           const badge     = getBadge(info)
           const myEntry   = info?.myEntry
           const inMyQueue = myEntry?.status === 'waiting'
+          const isPending = myEntry?.status === 'pending'
           const onChair   = myEntry?.status === 'in_service'
           const isActive  = b.is_active
           const hideQueue = info?.hideQueue
@@ -272,6 +355,19 @@ export default function ClientWaitlist({ user }) {
               {isActive && (
                 onChair ? (
                   <div className="cw-on-chair-banner">{t('onChairBanner')}</div>
+                ) : isPending ? (
+                  <button
+                    className="cw-leave-btn"
+                    disabled
+                    style={{
+                      background: 'rgba(201,168,76,0.14)',
+                      border: '1px solid rgba(201,168,76,0.45)',
+                      color: '#c9a84c',
+                      cursor: 'default',
+                    }}
+                  >
+                    ⏳ {lang === 'en' ? 'Pending Review' : 'قيد المراجعة'}
+                  </button>
                 ) : inMyQueue ? (
                   <button
                     className="cw-leave-btn"
@@ -298,6 +394,132 @@ export default function ClientWaitlist({ user }) {
             </div>
           )
         })
+      )}
+
+      {depositBarber && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !depositSubmitting && setDepositBarber(null)}>
+          <div className="modal-sheet" style={{ padding: '1.25rem', maxWidth: 420 }}>
+            <div className="sheet-handle" />
+            <div style={{ fontWeight: 800, fontSize: '1.1rem', color: '#fff', marginBottom: '0.6rem', textAlign: 'center' }}>
+              {lang === 'en' ? `Join ${depositBarber.name}'s Queue` : `الانضمام لطابور ${depositBarber.name}`}
+            </div>
+            <p style={{ fontSize: '0.9rem', lineHeight: 1.55, color: '#e5e5e5', textAlign: 'center', margin: '0 0 1rem' }}>
+              {lang === 'en'
+                ? 'To confirm joining, please transfer 30 EGP as a deposit and add the transaction screenshot.'
+                : 'لتأكيد الانضمام، يرجى تحويل 30 ج.م كعربون وإرفاق صورة التحويل.'}
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1rem' }}>
+              <a
+                href="https://ipn.eg/S/seif.osama33/instapay/6WuhMV"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  background: '#4B2067',
+                  color: '#fff',
+                  fontWeight: 900,
+                  fontSize: '1.08rem',
+                  fontStyle: 'italic',
+                  letterSpacing: '0.02em',
+                  padding: '0.75rem 1rem',
+                  borderRadius: 12,
+                  textDecoration: 'none',
+                  boxShadow: '0 4px 14px rgba(75,32,103,0.4)',
+                }}
+              >
+                <span>INSTA</span>
+                <svg viewBox="0 0 22 18" width="22" height="18" fill="none" aria-hidden="true" style={{ margin: '0 1px' }}>
+                  <path d="M2 2L9 9L2 16H6.5L13.5 9L6.5 2H2Z" fill="#F5855B" />
+                  <path d="M9.5 2L16.5 9L9.5 16H14L21 9L14 2H9.5Z" fill="#F37021" />
+                </svg>
+                <span>PAY</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setToast({ msg: lang === 'en' ? 'Telda link coming soon' : 'رابط Telda قريباً', type: 'info' })}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 10,
+                  background: '#0d0d0d',
+                  border: '1px solid #2c2c2c',
+                  color: '#fff',
+                  fontWeight: 800,
+                  fontSize: '0.92rem',
+                  padding: '0.75rem 1rem',
+                  borderRadius: 12,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.45)',
+                }}
+              >
+                <svg viewBox="0 0 40 20" width="24" height="12" fill="none" aria-hidden="true">
+                  <path d="M3 16C4.5 7 9.5 4 14.5 4C20 4 21.5 16 27 16C32 16 35.5 12 37 4" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="butt" />
+                </svg>
+                <span>{lang === 'en' ? 'Pay via Telda' : 'الدفع عبر Telda'}</span>
+              </button>
+            </div>
+
+            <label className="receipt-upload-area" style={{ marginBottom: '0.85rem' }}>
+              <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleDepositFileChange} />
+              {depositPreview ? (
+                <img src={depositPreview} alt="Deposit receipt" className="receipt-preview-img" />
+              ) : (
+                <div className="receipt-upload-placeholder">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 28, height: 28, opacity: 0.5 }}>
+                    <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+                  </svg>
+                  <span>{lang === 'en' ? 'Add transaction screenshot' : 'أضف صورة التحويل'}</span>
+                </div>
+              )}
+            </label>
+
+            {depositError && (
+              <div style={{ color: '#e74c3c', fontSize: '0.8rem', textAlign: 'center', marginBottom: '0.75rem' }}>
+                {depositError}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '0.6rem' }}>
+              <button
+                type="button"
+                disabled={depositSubmitting}
+                onClick={() => setDepositBarber(null)}
+                style={{ flex: 1, padding: '0.8rem', borderRadius: 12, background: '#1a1a1a', border: '1px solid #2a2a2a', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 4px 12px rgba(0,0,0,0.35)' }}
+              >
+                {lang === 'en' ? 'Cancel' : 'إلغاء'}
+              </button>
+              <button
+                type="button"
+                disabled={!depositReceipt || depositSubmitting}
+                onClick={confirmDepositJoin}
+                style={{
+                  flex: 2,
+                  padding: '0.8rem',
+                  borderRadius: 12,
+                  background: !depositReceipt ? '#2a2a2a' : 'linear-gradient(135deg, #f3d06b, #c9a84c)',
+                  border: 'none',
+                  color: !depositReceipt ? '#777' : '#000',
+                  opacity: !depositReceipt ? 0.5 : 1,
+                  fontWeight: 800,
+                  cursor: !depositReceipt || depositSubmitting ? 'not-allowed' : 'pointer',
+                  fontFamily: 'inherit',
+                  boxShadow: !depositReceipt ? 'none' : '0 6px 20px rgba(201,168,76,0.45)',
+                  transition: 'all 0.2s',
+                }}
+              >
+                {depositSubmitting ? <span className="btn-spinner" style={{ width: 18, height: 18 }} /> : (lang === 'en' ? 'Confirm' : 'تأكيد')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && (

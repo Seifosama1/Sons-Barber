@@ -21,7 +21,7 @@ export function initRubberBandOverscroll() {
       }
       node = node.parentElement
     }
-    return document.scrollingElement || document.documentElement
+    return null
   }
 
   document.addEventListener('touchstart', (e) => {
