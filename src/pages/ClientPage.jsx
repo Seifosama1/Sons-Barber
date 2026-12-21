@@ -104,7 +104,21 @@ export default function ClientPage() {
           )}
         </div>
         <div className="client-topbar-brand">
-          <img src="/app-icon-gold.png" alt="Sons Barber" className="client-topbar-logo" />
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="24" height="24" className="client-topbar-logo" aria-label="Sons Barber">
+            <defs>
+              <linearGradient id="sb_tl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFF0A8"/><stop offset="1" stopColor="#E9B93A"/></linearGradient>
+              <linearGradient id="sb_tr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#E3B02B"/><stop offset="1" stopColor="#B8860B"/></linearGradient>
+              <linearGradient id="sb_br" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#F7D35C"/><stop offset="1" stopColor="#D9A520"/></linearGradient>
+              <linearGradient id="sb_bl" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#C99512"/><stop offset="1" stopColor="#8C6508"/></linearGradient>
+              <clipPath id="sb_star"><path d="M100 2 C100.5 62 108 96 184 100 C108 104 100.5 138 100 198 C99.5 138 92 104 16 100 C92 96 99.5 62 100 2 Z"/></clipPath>
+            </defs>
+            <g clipPath="url(#sb_star)">
+              <rect x="0" y="0" width="100" height="100" fill="url(#sb_tl)"/>
+              <rect x="100" y="0" width="100" height="100" fill="url(#sb_tr)"/>
+              <rect x="100" y="100" width="100" height="100" fill="url(#sb_br)"/>
+              <rect x="0" y="100" width="100" height="100" fill="url(#sb_bl)"/>
+            </g>
+          </svg>
           <span className="client-topbar-name">Sons Barber</span>
         </div>
         <button className="client-topbar-settings" onClick={() => setTab('settings')} title="الإعدادات">

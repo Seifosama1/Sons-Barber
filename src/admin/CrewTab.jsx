@@ -84,10 +84,12 @@ export default function CrewTab() {
 
   async function handleDelete(barber) {
     const confirmed = await askConfirm({
-      title: 'حذف الحلاق',
-      message: `هل أنت PMتأكد PMن حذف الحلاق "${barber.name}"؟\nلا يمكن التراجع عن هذه الخطوة.`,
-      confirmText: 'نعم، حذف الحلاق',
-      cancelText: 'إلغاء',
+      title: isAr ? 'حذف الحلاق' : 'Delete Barber',
+      message: isAr
+        ? `هل أنت متأكد من حذف الحلاق "${barber.name}"؟\nلا يمكن التراجع عن هذه الخطوة.`
+        : `Are you sure you want to delete barber "${barber.name}"?\nThis action cannot be undone.`,
+      confirmText: isAr ? 'نعم، حذف الحلاق' : 'Yes, Delete',
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
       type: 'danger',
     })
     if (!confirmed) return
@@ -131,7 +133,7 @@ export default function CrewTab() {
                 className="bc-card"
                 key={b.id}
                 onClick={() => setSheet({ type: 'edit', barber: b })}
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: 'pointer', direction: isAr ? 'rtl' : 'ltr' }}
               >
 
                 {/* Top row: info + avatar */}
@@ -1681,12 +1683,20 @@ function BarberSheet({ mode, barber, onClose, onSaved }) {
     if (isNew && password.length < 6) { setError('كلمة المرور 6 أحرف على الأقل'); return }
 
     const ok = await askConfirm({
-      title: isNew ? 'إضافة حلاق EGPديد' : 'تعديل بيانات الحلاق',
+      title: isNew
+        ? (isAr ? 'إضافة حلاق جديد' : 'Add New Barber')
+        : (isAr ? 'تعديل بيانات الحلاق' : 'Edit Barber'),
       message: isNew
-        ? `هل أنت PMتأكد PMن إضافة الحلاق "${name.trim()}" برقم الهاتف ${phone.trim()}؟`
-        : `هل أنت PMتأكد PMن حفظ التعديلات على بيانات الحلاق "${barber.name}"؟`,
-      confirmText: isNew ? 'نعم، إضافة الحلاق' : 'نعم، حفظ التعديل',
-      cancelText: 'إلغاء',
+        ? (isAr
+            ? `هل أنت متأكد من إضافة الحلاق "${name.trim()}" برقم الهاتف ${phone.trim()}؟`
+            : `Are you sure you want to add barber "${name.trim()}" with phone ${phone.trim()}?`)
+        : (isAr
+            ? `هل أنت متأكد من حفظ التعديلات على بيانات الحلاق "${barber.name}"؟`
+            : `Are you sure you want to save changes for "${barber.name}"?`),
+      confirmText: isNew
+        ? (isAr ? 'نعم، إضافة الحلاق' : 'Yes, Add Barber')
+        : (isAr ? 'نعم، حفظ التعديل' : 'Yes, Save'),
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
       type: 'warning',
     })
     if (!ok) return
@@ -1743,7 +1753,16 @@ function BarberSheet({ mode, barber, onClose, onSaved }) {
               type="button"
               disabled={saving}
               onClick={async () => {
-                if (!window.confirm(isAr ? `حذف "${barber.name}"؟` : `Delete "${barber.name}"?`)) return
+                const ok = await askConfirm({
+                  title: isAr ? 'حذف الحلاق' : 'Delete Barber',
+                  message: isAr
+                    ? `هل أنت متأكد من حذف الحلاق "${barber.name}"؟\nلا يمكن التراجع عن هذه الخطوة.`
+                    : `Are you sure you want to delete barber "${barber.name}"?\nThis action cannot be undone.`,
+                  confirmText: isAr ? 'نعم، حذف الحلاق' : 'Yes, Delete',
+                  cancelText: isAr ? 'إلغاء' : 'Cancel',
+                  type: 'danger',
+                })
+                if (!ok) return
                 setSaving(true)
                 await adminDeleteUser(barber.id)
                 setSaving(false)

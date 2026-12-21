@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { serviceSelect, serviceInsert } from '../lib/serviceDb'
+import { serviceSelect, serviceInsert, serviceUpdate } from '../lib/serviceDb'
 import { bookingApprovedText, bookingRejectedText } from '../lib/notifText'
 import { notifyRescheduleAction } from '../lib/usePushNotifications'
 import { useRealtime } from '../lib/useRealtime'
@@ -34,7 +34,7 @@ export default function BarberScheduleTab({ user }) {
   const isAdminBarber = Boolean(user?.is_admin_barber)
   const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
   const [days] = useState(() =>
-    Array.from({ length: 7 }, (_, i) => {
+    Array.from({ length: 15 }, (_, i) => {
       const d = new Date()
       d.setDate(d.getDate() + i)
       return d
@@ -61,6 +61,8 @@ export default function BarberScheduleTab({ user }) {
   const [loadingPendingReceipt, setLoadingPendingReceipt] = useState(false)
   const [pendingActing, setPendingActing] = useState(null)
   const [reschedActing, setReschedActing] = useState(null)
+  const [daysOff, setDaysOff] = useState([])
+  const [togglingDayOff, setTogglingDayOff] = useState(false)
 
   useEffect(() => {
     fetchShopSettings()
@@ -75,6 +77,24 @@ export default function BarberScheduleTab({ user }) {
     fetchWeekApptsOverview()
     fetchAppts()
   })
+
+  useEffect(() => {
+    if (!user?.id) return
+    supabase.from('profiles').select('days_off').eq('id', user.id).single().then(({ data }) => {
+      if (Array.isArray(data?.days_off)) setDaysOff(data.days_off)
+    })
+  }, [user?.id])
+
+  async function toggleDayOff(dateKey) {
+    if (!user?.id || togglingDayOff) return
+    setTogglingDayOff(true)
+    const next = daysOff.includes(dateKey)
+      ? daysOff.filter(d => d !== dateKey)
+      : [...daysOff, dateKey]
+    setDaysOff(next)
+    await serviceUpdate('profiles', { days_off: next }, 'id', user.id)
+    setTogglingDayOff(false)
+  }
 
   async function fetchWeekApptsOverview() {
     if (!user?.id) return
@@ -216,7 +236,12 @@ export default function BarberScheduleTab({ user }) {
               key={i}
               className={`bs-day-pill ${isSel ? 'active' : ''}`}
               onClick={() => setSelDay(d)}
-              style={{ position: 'relative' }}
+              style={{
+                position: 'relative',
+                ...(daysOff.includes(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+                  ? { opacity: 0.4, background: '#161616', borderColor: '#222', color: '#777' }
+                  : {}),
+              }}
             >
               <span className="bs-day-name">{dayName}</span>
               <span className="bs-day-num">{d.getDate()}</span>
@@ -239,6 +264,43 @@ export default function BarberScheduleTab({ user }) {
           )
         })}
       </div>
+
+      {/* Day Off toggle for selected date */}
+      {(() => {
+        const selKey = `${selDay.getFullYear()}-${String(selDay.getMonth() + 1).padStart(2, '0')}-${String(selDay.getDate()).padStart(2, '0')}`
+        const isOff = daysOff.includes(selKey)
+        return (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
+            <button
+              type="button"
+              disabled={togglingDayOff}
+              onClick={() => toggleDayOff(selKey)}
+              style={{
+                padding: '0.45rem 0.9rem',
+                borderRadius: 10,
+                background: isOff ? 'rgba(239,68,68,0.14)' : '#1a1a1a',
+                border: isOff ? '1px solid rgba(239,68,68,0.4)' : '1px solid #2e2e2e',
+                color: isOff ? '#ef4444' : '#ccc',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: togglingDayOff ? 'not-allowed' : 'pointer',
+                fontFamily: 'inherit',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              {togglingDayOff ? (
+                <span className="btn-spinner" style={{ width: 14, height: 14 }} />
+              ) : isOff ? (
+                <span>{lang === 'ar' ? 'إلغاء الإجازة' : 'Cancel Day Off'}</span>
+              ) : (
+                <span>{lang === 'ar' ? 'تحديد يوم إجازة' : 'Select Day Off'}</span>
+              )}
+            </button>
+          </div>
+        )
+      })()}
 
       {/* Bookings Section */}
       <div className="bs-section-title">{t('barberTodayAppts')}</div>
@@ -584,7 +646,7 @@ export default function BarberScheduleTab({ user }) {
                 }}
                 style={{ flex: 1, padding: '0.75rem', borderRadius: 12, background: '#c9a84c', border: 'none', color: '#000', fontWeight: 800, cursor: 'pointer' }}
               >
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : 'Save'}
               </button>
             </div>
           </div>
@@ -774,7 +836,7 @@ export default function BarberScheduleTab({ user }) {
                 }}
                 style={{ flex: 1, padding: '0.8rem', borderRadius: 12, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', color: '#ef4444', fontWeight: 700, cursor: 'pointer' }}
               >
-                {pendingActing === 'reject' ? 'Rejecting...' : 'Reject'}
+                {pendingActing === 'reject' ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : 'Reject'}
               </button>
               <button
                 type="button"
@@ -810,7 +872,7 @@ export default function BarberScheduleTab({ user }) {
                 }}
                 style={{ flex: 1, padding: '0.8rem', borderRadius: 12, background: 'linear-gradient(135deg, #c9a84c, #e2c775)', border: 'none', color: '#000', fontWeight: 800, cursor: 'pointer' }}
               >
-                {pendingActing === 'accept' ? 'Accepting...' : 'Accept'}
+                {pendingActing === 'accept' ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : 'Accept'}
               </button>
             </div>
           </div>

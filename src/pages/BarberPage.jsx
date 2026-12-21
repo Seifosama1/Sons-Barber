@@ -26,6 +26,32 @@ export default function BarberPage() {
   const [hasNewAppt, setHasNewAppt] = useState(false)
   const [actionParams, setActionParams] = useState({})
   const hideTopbar = useHideOnScroll()
+  const [closeWarningOpen, setCloseWarningOpen] = useState(false)
+  const [closingShop, setClosingShop] = useState(false)
+
+  useEffect(() => {
+    if (!isAdminBarber) return
+    async function checkClosingSoon() {
+      const todayKey = new Date().toISOString().slice(0, 10)
+      if (localStorage.getItem(`shop_close_ignored_${todayKey}`) === 'true') return
+      const { data } = await supabase
+        .from('shop_settings')
+        .select('is_open, close_time')
+        .eq('id', 1)
+        .single()
+      if (!data?.is_open || !data?.close_time) return
+      const [hStr, mStr] = data.close_time.split(':')
+      const closeTarget = new Date()
+      closeTarget.setHours(parseInt(hStr, 10), parseInt(mStr || '0', 10), 0, 0)
+      const diffMs = closeTarget.getTime() - Date.now()
+      if (diffMs > 0 && diffMs <= 60000) {
+        setCloseWarningOpen(true)
+      }
+    }
+    checkClosingSoon()
+    const timer = setInterval(checkClosingSoon, 15000)
+    return () => clearInterval(timer)
+  }, [isAdminBarber])
 
   useEffect(() => {
     if (!user?.id) return
@@ -132,11 +158,21 @@ export default function BarberPage() {
         </div>
         <div className="barber-brand" style={{ justifySelf: 'center' }}>
           <div className="barber-brand-icon">
-            <img
-              src="/app-icon-gold.png"
-              alt="Sons Barber"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '8px' }}
-            />
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%" aria-label="Sons Barber">
+              <defs>
+                <linearGradient id="sb_b_tl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFF0A8"/><stop offset="1" stopColor="#E9B93A"/></linearGradient>
+                <linearGradient id="sb_b_tr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#E3B02B"/><stop offset="1" stopColor="#B8860B"/></linearGradient>
+                <linearGradient id="sb_b_br" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#F7D35C"/><stop offset="1" stopColor="#D9A520"/></linearGradient>
+                <linearGradient id="sb_b_bl" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#C99512"/><stop offset="1" stopColor="#8C6508"/></linearGradient>
+                <clipPath id="sb_b_star"><path d="M100 2 C100.5 62 108 96 184 100 C108 104 100.5 138 100 198 C99.5 138 92 104 16 100 C92 96 99.5 62 100 2 Z"/></clipPath>
+              </defs>
+              <g clipPath="url(#sb_b_star)">
+                <rect x="0" y="0" width="100" height="100" fill="url(#sb_b_tl)"/>
+                <rect x="100" y="0" width="100" height="100" fill="url(#sb_b_tr)"/>
+                <rect x="100" y="100" width="100" height="100" fill="url(#sb_b_br)"/>
+                <rect x="0" y="100" width="100" height="100" fill="url(#sb_b_bl)"/>
+              </g>
+            </svg>
           </div>
           <span className="barber-brand-text">Sons Barber</span>
         </div>
@@ -219,6 +255,50 @@ export default function BarberPage() {
           />
         )}
       </main>
+
+      {/* 1-Minute Shop Closing Reminder Modal */}
+      {closeWarningOpen && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !closingShop && setCloseWarningOpen(false)}>
+          <div className="modal-sheet" style={{ padding: '1.25rem', maxWidth: 400 }}>
+            <div className="sheet-handle" />
+            <div style={{ fontWeight: 800, fontSize: '1.08rem', color: '#c9a84c', marginBottom: '0.5rem', textAlign: 'center' }}>
+              {lang === 'ar' ? 'تنبيه إغلاق المحل' : 'Shop Closing Soon'}
+            </div>
+            <p style={{ fontSize: '0.88rem', color: '#e5e5e5', textAlign: 'center', lineHeight: 1.55, margin: '0 0 1.15rem' }}>
+              {lang === 'ar'
+                ? 'المحل سيغلق خلال دقيقة واحدة. هل تريد إغلاق المحل الآن تلقائياً؟'
+                : 'Your shop is about to close in 1 minute. Close the shop now?'}
+            </p>
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                type="button"
+                disabled={closingShop}
+                onClick={() => {
+                  const todayKey = new Date().toISOString().slice(0, 10)
+                  localStorage.setItem(`shop_close_ignored_${todayKey}`, 'true')
+                  setCloseWarningOpen(false)
+                }}
+                style={{ flex: 1, padding: '0.8rem', borderRadius: 12, background: '#1a1a1a', border: '1px solid #2a2a2a', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+              >
+                {lang === 'ar' ? 'تجاهل' : 'Ignore'}
+              </button>
+              <button
+                type="button"
+                disabled={closingShop}
+                onClick={async () => {
+                  setClosingShop(true)
+                  await supabase.from('shop_settings').update({ is_open: false }).eq('id', 1)
+                  setClosingShop(false)
+                  setCloseWarningOpen(false)
+                }}
+                style={{ flex: 1.3, padding: '0.8rem', borderRadius: 12, background: 'linear-gradient(135deg, #c9a84c, #8b6914)', border: 'none', color: '#000', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                {closingShop ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : (lang === 'ar' ? 'موافق' : 'OK')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Bottom Navigation */}
       <nav className="barber-nav">

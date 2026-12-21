@@ -13,6 +13,7 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
   const [openTime, setOpenTime] = useState('09:00')
   const [closeTime, setCloseTime] = useState('22:00')
   const [savingHours, setSavingHours] = useState(false)
+  const [hoursSaved, setHoursSaved] = useState(false)
 
   useEffect(() => {
     if (!isAdminBarber) return
@@ -149,6 +150,7 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
     }).eq('id', 1)
     if (error) console.error('saveShopHours error:', error)
     setSavingHours(false)
+    setHoursSaved(true)
   }
 
   return (
@@ -163,12 +165,25 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
 
       {/* Admin Barber: Shop Open/Close + Working Hours Card */}
       {isAdminBarber && (
-        <div className="bh-avail-card" style={{ marginBottom: '0.75rem', flexDirection: 'column', alignItems: 'stretch', gap: '0.75rem' }}>
+        <div
+          className="bh-avail-card"
+          style={{
+            marginBottom: '0.85rem',
+            flexDirection: 'column',
+            alignItems: 'stretch',
+            gap: '0.85rem',
+            borderColor: 'rgba(201,168,76,0.25)',
+            background: 'linear-gradient(180deg, rgba(201,168,76,0.06) 0%, rgba(20,20,20,0.95) 100%)',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
             <div className="bh-avail-info">
-              <div className="bh-avail-title">
+              <div className="bh-avail-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className={`bh-avail-dot ${shopOpen ? 'on' : 'off'}`} />
-                {shopOpen ? (lang === 'ar' ? 'المحل مفتوح' : 'Shop is Open') : (lang === 'ar' ? 'المحل مغلق' : 'Shop is Closed')}
+                <span>{shopOpen ? (lang === 'ar' ? 'المحل مفتوح' : 'Shop is Open') : (lang === 'ar' ? 'المحل مغلق' : 'Shop is Closed')}</span>
+                <span style={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#c9a84c', background: 'rgba(201,168,76,0.14)', border: '1px solid rgba(201,168,76,0.3)', padding: '2px 6px', borderRadius: 6 }}>
+                  {lang === 'ar' ? 'المحل' : 'SHOP'}
+                </span>
               </div>
               <div className="bh-avail-sub">
                 {shopOpen
@@ -182,48 +197,53 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
             </label>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingTop: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', paddingTop: '0.7rem', borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+            <div style={{ display: 'flex', gap: '0.6rem' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.7rem', color: '#888', marginBottom: 3 }}>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#999', marginBottom: 4 }}>
                   {lang === 'ar' ? 'وقت الفتح' : 'Open Time'}
                 </label>
                 <input
                   type="time"
                   value={openTime}
-                  onChange={e => setOpenTime(e.target.value)}
-                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.45rem 0.5rem', borderRadius: 8, background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: '0.82rem' }}
+                  onChange={e => { setOpenTime(e.target.value); setHoursSaved(false) }}
+                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.55rem 0.65rem', borderRadius: 10, background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: '0.84rem', colorScheme: 'dark' }}
                 />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.7rem', color: '#888', marginBottom: 3 }}>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#999', marginBottom: 4 }}>
                   {lang === 'ar' ? 'وقت الإغلاق' : 'Close Time'}
                 </label>
                 <input
                   type="time"
                   value={closeTime}
-                  onChange={e => setCloseTime(e.target.value)}
-                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.45rem 0.5rem', borderRadius: 8, background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: '0.82rem' }}
+                  onChange={e => { setCloseTime(e.target.value); setHoursSaved(false) }}
+                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.55rem 0.65rem', borderRadius: 10, background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: '0.84rem', colorScheme: 'dark' }}
                 />
               </div>
             </div>
             <button
               type="button"
-              disabled={savingHours}
+              disabled={savingHours || hoursSaved}
               onClick={saveShopHours}
               style={{
                 width: '100%',
                 padding: '0.5rem 0.85rem',
                 borderRadius: 8,
-                background: '#c9a84c',
+                background: hoursSaved ? '#2a2a2a' : '#c9a84c',
                 border: 'none',
-                color: '#000',
-                fontWeight: 800,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
+                color: hoursSaved ? '#888' : '#000',
+                fontFamily: 'inherit',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                cursor: savingHours || hoursSaved ? 'default' : 'pointer',
+                opacity: hoursSaved ? 0.65 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              {savingHours ? 'Saving...' : (lang === 'ar' ? 'حفظ' : 'Save Hours')}
+              {savingHours ? <span className="btn-spinner" style={{ width: 16, height: 16 }} /> : hoursSaved ? (lang === 'ar' ? 'تم الحفظ' : 'Saved') : (lang === 'ar' ? 'حفظ' : 'Save Hours')}
             </button>
           </div>
         </div>
@@ -279,13 +299,6 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
         </button>
       </div>
 
-      {/* Admin Barber: Services Menu */}
-      {isAdminBarber && (
-        <div style={{ marginTop: '1rem', marginBottom: '1rem' }}>
-          <ServicesSection />
-        </div>
-      )}
-
       {/* 3 Stats Chips */}
       <div className="bh-stats-row">
         <div className="bh-stat-card">
@@ -311,6 +324,13 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
           {t('barberNewPostAction')}
         </button>
       </div>
+
+      {/* Admin Barber: Services Menu */}
+      {isAdminBarber && (
+        <div style={{ marginTop: '1rem', marginBottom: '1rem' }}>
+          <ServicesSection />
+        </div>
+      )}
 
       {/* Real Ratings Rectangular Section */}
       <div className="bh-ratings-section">

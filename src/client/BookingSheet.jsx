@@ -60,7 +60,7 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
   async function fetchBarbers() {
     const { data } = await supabase
       .from('profiles')
-      .select('id, name, is_active, avatar_url')
+      .select('id, name, is_active, avatar_url, days_off')
       .eq('role', 'barber')
       .eq('is_active', true)
     setBarbers(data || [])
@@ -376,11 +376,15 @@ export default function BookingSheet({ user, onClose, onBooked, initialBarber, i
               <div className="booking-days-grid" style={{ direction: 'ltr' }}>
                 {days.map((d, i) => {
                   const isSel = selDate?.toDateString() === d.toDateString()
+                  const dKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+                  const isDayOff = Array.isArray(selBarber?.days_off) && selBarber.days_off.includes(dKey)
                   return (
                     <button
                       key={i}
+                      disabled={isDayOff}
                       className={`booking-day-btn ${isSel ? 'selected' : ''}`}
-                      onClick={() => setSelDate(d)}
+                      onClick={() => !isDayOff && setSelDate(d)}
+                      style={isDayOff ? { opacity: 0.35, cursor: 'not-allowed', filter: 'grayscale(1)' } : undefined}
                     >
                       <span className="booking-day-name">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]}</span>
                       <span className="booking-day-num">{d.getDate()}</span>

@@ -4,8 +4,28 @@ import { adminDeleteUser, adminUpdatePassword, adminCreateUser } from '../lib/ad
 import { useRealtime } from '../lib/useRealtime'
 import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
+import { useAuth } from '../context/AuthContext'
+
+function getAliasMap(userId) {
+  try {
+    return JSON.parse(localStorage.getItem(`client_aliases_${userId || 'default'}`) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+function saveAlias(userId, clientId, aliasName) {
+  const map = getAliasMap(userId)
+  if (aliasName) {
+    map[clientId] = aliasName
+  } else {
+    delete map[clientId]
+  }
+  localStorage.setItem(`client_aliases_${userId || 'default'}`, JSON.stringify(map))
+}
 
 export default function ClientsTab() {
+  const { user } = useAuth()
   const { askConfirm } = useConfirm()
   const { lang } = useLang()
   const isAr = lang === 'ar'
@@ -47,7 +67,10 @@ export default function ClientsTab() {
       visitMap[t.client_id].count++
     }
 
+    const aliases = getAliasMap(user?.id)
     setClients((data || []).map(c => ({
+      ...c,
+      name: aliases[c.id] || c.name,
       ...c,
       _lastVisit: visitMap[c.id]?.lastVisit || null,
       _visitCount: visitMap[c.id]?.count || 0,
@@ -99,10 +122,17 @@ export default function ClientsTab() {
       </div>
 
       {/* Search */}
-      <div className="search-bar">
-        <SearchIcon />
-        <input className="search-input" placeholder={isAr ? 'ابحث بالاسم أو الهاتف...' : 'Search by name or phone...'}
-          value={search} onChange={e => setSearch(e.target.value)} />
+      <div className="search-bar" style={{ direction: isAr ? 'rtl' : 'ltr' }}>
+        {isAr && <SearchIcon />}
+        <input
+          className="search-input"
+          dir={isAr ? 'rtl' : 'ltr'}
+          style={{ textAlign: isAr ? 'right' : 'left', direction: isAr ? 'rtl' : 'ltr', unicodeBidi: 'plaintext' }}
+          placeholder={isAr ? 'ابحث بالاسم أو الهاتف...' : 'Search by name or phone...'}
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+        {!isAr && <SearchIcon />}
       </div>
 
       {/* Filter pills */}
@@ -131,7 +161,9 @@ export default function ClientsTab() {
               onTap={() => setSheet({ type: 'edit', client: c })}
               onDelete={() => handleDelete(c)} />
           ))}
-          <p className="cl-hint">اسحب البطاقة لحذف العميل · اضغط لعرض التفاصيل</p>
+          <p className="cl-hint">
+            {isAr ? 'اسحب البطاقة لحذف العميل · اضغط لعرض التفاصيل' : 'Swipe card to delete client · Tap for details'}
+          </p>
         </>
       )}
 
@@ -174,7 +206,9 @@ function ClientCard({ client, onTap, onDelete }) {
   function formatLastVisit(iso) {
     if (!iso) return isAr ? 'لا زيارات بعد' : 'No visits yet'
     const d = new Date(iso)
-    return `آخر زيارة ${d.getDate()} ${['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][d.getMonth()]}`
+    return isAr
+      ? `آخر زيارة ${d.getDate()} ${['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][d.getMonth()]}`
+      : `Last visit ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]}`
   }
 
   return (
@@ -191,25 +225,26 @@ function ClientCard({ client, onTap, onDelete }) {
       {/* Center: info */}
       <div className="cl-info" style={{ textAlign: isAr ? 'right' : 'left', alignItems: isAr ? 'flex-end' : 'flex-start' }}>
         <span className="cl-name">{client.name}</span>
-        <span className="cl-phone" dir="ltr">{client.phone}</span>
+        <span className="cl-phone" dir="ltr" style={{ textAlign: isAr ? 'right' : 'left', whiteSpace: 'nowrap' }}>{client.phone}</span>
         <span className="cl-visit">
           {formatLastVisit(client._lastVisit)}
-          {client._visitCount > 0 && ` · ${client._visitCount} زيارات`}
+          {client._visitCount > 0 && (isAr ? ` · ${client._visitCount} زيارات` : ` · ${client._visitCount} ${client._visitCount === 1 ? 'visit' : 'visits'}`)}
         </span>
       </div>
 
-      {/* Left: badge + arrow */}
-      <div className="cl-left">
-        <span className={`cl-badge ${booked ? 'booked' : 'free'}`}>
+      {/* Left/Right: badge + arrow */}
+      <div className="cl-left" style={{ alignItems: isAr ? 'flex-start' : 'flex-end' }}>
+        <span className={`cl-badge ${booked ? 'booked' : 'free'}`} style={{ whiteSpace: 'nowrap' }}>
           {booked ? (isAr ? 'محجوز ✓' : 'Booked ✓') : (isAr ? 'غير محجوز' : 'Not Booked')}
         </span>
-        <span className="cl-arrow">‹</span>
+        <span className="cl-arrow">{isAr ? '‹' : '›'}</span>
       </div>
     </div>
   )
 }
 
 function ClientSheet({ client, onClose, onUpdated }) {
+  const { user } = useAuth()
   const { askConfirm } = useConfirm()
   const [name, setName]         = useState(client.name || '')
   const { lang } = useLang()
@@ -225,18 +260,19 @@ function ClientSheet({ client, onClose, onUpdated }) {
     if (password.length > 0 && password.length < 6) { setError('كلمة المرور 6 أحرف على الأقل'); return }
 
     const ok = await askConfirm({
-      title: 'حفظ تعديلات العميل',
-      message: `هل أنت متأكد من حفظ التعديلات على حساب "${client.name}"؟`,
-      confirmText: 'نعم، حفظ التعديل',
-      cancelText: 'إلغاء',
+      title: isAr ? 'حفظ تعديلات العميل' : 'Save Client Changes',
+      message: isAr
+        ? `هل أنت متأكد من حفظ التعديلات على حساب "${client.name}"؟`
+        : `Are you sure you want to save changes to "${client.name}"?`,
+      confirmText: isAr ? 'نعم، حفظ التعديل' : 'Yes, Save',
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
       type: 'warning',
     })
     if (!ok) return
 
     setSaving(true)
     if (name.trim() !== client.name) {
-      const { error: upErr } = await supabase.from('profiles').update({ name: name.trim() }).eq('id', client.id)
-      if (upErr) { setError(upErr.message); setSaving(false); return }
+      saveAlias(user?.id, client.id, name.trim())
     }
     if (password.length >= 6) {
       const { error: pwErr } = await adminUpdatePassword(client.id, password)
