@@ -1,12 +1,8 @@
 {
-  "rewrites": [
+  "crons": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "path": "/api/cleanup-stories",
+      "schedule": "0 3 * * 0"
     }
   ]
 }

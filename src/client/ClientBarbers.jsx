@@ -9,12 +9,14 @@ import Toast from '../components/Toast'
 import AddStorySheet from './AddStorySheet'
 import StoryViewerModal from './StoryViewerModal'
 import {
+  generateLowQualityThumbnail,
   uploadStoryMedia,
   createStory,
   fetchActiveStories,
   fetchUserStoryStates,
   markStorySeen,
   toggleStoryLike,
+  deleteStory,
 } from '../lib/storiesService'
 
 export default function ClientBarbers({ user, onNavigateTab }) {
@@ -31,7 +33,10 @@ export default function ClientBarbers({ user, onNavigateTab }) {
   const [seenIds, setSeenIds] = useState(() => new Set())
   const [likedIds, setLikedIds] = useState(() => new Set())
   const [uploadingStory, setUploadingStory] = useState(false)
+  const [uploadingThumbUrl, setUploadingThumbUrl] = useState(null)
+  const [uploadProgress, setUploadProgress] = useState(0)
   const [addSheetOpen, setAddSheetOpen] = useState(false)
+  const [prizeInfoOpen, setPrizeInfoOpen] = useState(false)
   const [viewerState, setViewerState] = useState(null) // { groups, initialGroupIndex }
   const [toast, setToast] = useState(null)
 
@@ -115,22 +120,46 @@ export default function ClientBarbers({ user, onNavigateTab }) {
   async function handleStoryFileSelected(file) {
     if (!currentUser?.id) return
     setUploadingStory(true)
+    setUploadProgress(0)
     setToast({ msg: 'Uploading...', type: 'warning', duration: 15000 })
 
     try {
-      const { secureUrl, mediaType } = await uploadStoryMedia(file)
-      await createStory({
+      const { dataUrl, blob } = await generateLowQualityThumbnail(file)
+      if (dataUrl) setUploadingThumbUrl(dataUrl)
+
+      const [mediaRes, thumbRes] = await Promise.all([
+        uploadStoryMedia(file, (pct) => setUploadProgress(pct)),
+        blob ? uploadStoryMedia(new File([blob], 'thumb.jpg', { type: 'image/jpeg' })).catch(() => null) : Promise.resolve(null),
+      ])
+
+      const newStory = await createStory({
         userId: currentUser.id,
-        mediaUrl: secureUrl,
-        mediaType,
+        mediaUrl: mediaRes.secureUrl,
+        mediaType: mediaRes.mediaType,
+        thumbUrl: thumbRes?.secureUrl || null,
       })
       setToast({ msg: 'Story uploaded', type: 'success', duration: 3000 })
       await loadStories(false)
+
+      // If the user is currently viewing the uploading thumbnail, swap it with the live story so it autoplays
+      setViewerState((prev) => {
+        if (!prev) return prev
+        const firstStory = prev.groups?.[0]?.stories?.[0]
+        if (firstStory?.id !== 'uploading') return prev
+        const updatedGroups = prev.groups.map((g, idx) =>
+          idx === 0
+            ? { ...g, stories: [newStory, ...g.stories.slice(1)] }
+            : g
+        )
+        return { ...prev, groups: updatedGroups }
+      })
     } catch (err) {
       console.error('[Stories] Upload error:', err)
       setToast({ msg: err?.message || 'Upload failed', type: 'error', duration: 4000 })
     } finally {
       setUploadingStory(false)
+      setUploadingThumbUrl(null)
+      setUploadProgress(0)
     }
   }
 
@@ -168,7 +197,39 @@ export default function ClientBarbers({ user, onNavigateTab }) {
     [currentUser?.id, currentUser?.name, likedIds]
   )
 
+  const handleDeleteStory = useCallback(
+    async (storyId) => {
+      if (!storyId) return
+      try {
+        await deleteStory(storyId)
+        setViewerState(null)
+        setToast({ msg: 'Story deleted', type: 'success', duration: 2800 })
+        await loadStories(false)
+      } catch (err) {
+        console.error('[Stories] Delete failed:', err)
+        setToast({ msg: err?.message || 'Delete failed', type: 'error', duration: 3500 })
+      }
+    },
+    [loadStories]
+  )
+
   function openMyStory() {
+    if (uploadingStory && uploadingThumbUrl) {
+      const uploadingItem = {
+        id: 'uploading',
+        media_type: 'image',
+        media_url: uploadingThumbUrl,
+        isUploading: true,
+      }
+      const myGroup = {
+        userId: currentUser.id,
+        name: currentUser.name || 'Your story',
+        avatar_url: currentUser.avatar_url || null,
+        stories: [uploadingItem, ...myStories],
+      }
+      setViewerState({ groups: [myGroup, ...otherGroups], initialGroupIndex: 0 })
+      return
+    }
     if (myStories.length === 0) {
       setAddSheetOpen(true)
       return
@@ -198,10 +259,34 @@ export default function ClientBarbers({ user, onNavigateTab }) {
 
   return (
     <div className="cb-page">
+      {/* ── Explore Page Header ── */}
+      <div className="explore-header">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="var(--gold)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <h1 className="explore-title">Explore</h1>
+      </div>
+
       {/* ── Stories Bar ── */}
       <div className="stories-section">
         <div className="stories-header">
-          <span className="stories-title">Top cuts of the week</span>
+          <div>
+            <span className="stories-title">Top cuts of the week</span>
+            <p className="stories-sub">Share your cut to get offers</p>
+          </div>
+          <button
+            type="button"
+            className="stories-info-btn"
+            aria-label="Weekly prize info"
+            onClick={() => setPrizeInfoOpen(true)}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </button>
         </div>
         <div className="stories-bar">
           {/* Your Story Avatar */}
@@ -290,11 +375,39 @@ export default function ClientBarbers({ user, onNavigateTab }) {
         <StoryViewerModal
           groups={viewerState.groups}
           initialGroupIndex={viewerState.initialGroupIndex}
+          currentUserId={currentUser?.id}
           likedIds={likedIds}
+          uploadProgress={uploadProgress}
           onMarkSeen={handleMarkSeen}
           onToggleLike={handleToggleLike}
+          onDeleteStory={handleDeleteStory}
           onClose={() => setViewerState(null)}
         />
+      )}
+
+      {prizeInfoOpen && (
+        <div className="story-prize-backdrop" onClick={() => setPrizeInfoOpen(false)}>
+          <div className="story-prize-card" onClick={(e) => e.stopPropagation()}>
+            <div className="story-prize-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 12 20 22 4 22 4 12" />
+                <rect x="2" y="7" width="20" height="5" />
+                <line x1="12" y1="22" x2="12" y2="7" />
+                <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+                <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+              </svg>
+            </div>
+            <h3>Weekly prize</h3>
+            <p>The story that gets the most likes every week gets a free cut.</p>
+            <button
+              type="button"
+              className="story-prize-btn"
+              onClick={() => setPrizeInfoOpen(false)}
+            >
+              Got it
+            </button>
+          </div>
+        </div>
       )}
 
       {toast && (
@@ -317,11 +430,11 @@ function BarberCard({ barber, t, onClick }) {
       style={{ cursor: 'pointer' }}
     >
       <div className="cb-barber-left">
-        <div className="cb-avatar" style={{ overflow: 'hidden' }}>
+        <div className="cb-avatar">
           {barber.avatar_url ? (
-            <img src={barber.avatar_url} alt={barber.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src={barber.avatar_url} alt={barber.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
           ) : (
-            barber.name[0]
+            barber.name[0]?.toUpperCase()
           )}
           <span className={`cb-status-dot ${barber.is_active ? 'active' : 'offline'}`} />
         </div>

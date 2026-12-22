@@ -5,9 +5,12 @@ const IMAGE_DURATION_MS = 5000
 export default function StoryViewerModal({
   groups,
   initialGroupIndex = 0,
+  currentUserId,
   likedIds,
+  uploadProgress = 0,
   onMarkSeen,
   onToggleLike,
+  onDeleteStory,
   onClose,
 }) {
   const [groupIdx, setGroupIdx] = useState(initialGroupIndex)
@@ -15,6 +18,7 @@ export default function StoryViewerModal({
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const videoRef = useRef(null)
   const holdTimerRef = useRef(null)
@@ -25,10 +29,10 @@ export default function StoryViewerModal({
   const currentStory = currentGroup?.stories?.[storyIdx]
 
   useEffect(() => {
-    if (currentStory?.id) {
+    if (currentStory?.id && !currentStory.isUploading) {
       onMarkSeen(currentStory.id)
     }
-  }, [currentStory?.id, onMarkSeen])
+  }, [currentStory?.id, currentStory?.isUploading, onMarkSeen])
 
   const goNext = useCallback(() => {
     if (!currentGroup) {
@@ -63,7 +67,7 @@ export default function StoryViewerModal({
 
   // Image auto-advance timer
   useEffect(() => {
-    if (!currentStory || currentStory.media_type === 'video' || paused) return
+    if (!currentStory || currentStory.isUploading || currentStory.media_type === 'video' || paused) return
 
     const intervalMs = 50
     const step = (intervalMs / IMAGE_DURATION_MS) * 100
@@ -196,6 +200,23 @@ export default function StoryViewerModal({
               )}
             </button>
           )}
+          {currentUserId && currentGroup.userId === currentUserId && !currentStory.isUploading && (
+            <button
+              type="button"
+              className="story-viewer-btn"
+              aria-label="Delete story"
+              onClick={(e) => {
+                e.stopPropagation()
+                setPaused(true)
+                setConfirmDelete(true)
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             className="story-viewer-btn"
@@ -244,31 +265,78 @@ export default function StoryViewerModal({
             className="story-viewer-media"
           />
         )}
+        {currentStory.isUploading && (
+          <div className="story-uploading-overlay">
+            <div className="story-uploading-spinner" />
+            <span className="story-uploading-text">Uploading {uploadProgress}%</span>
+          </div>
+        )}
       </div>
 
       {/* Bottom-right Like button */}
-      <button
-        type="button"
-        className={`story-like-btn ${isLiked ? 'liked' : ''}`}
-        aria-label="Like story"
-        onClick={(e) => {
-          e.stopPropagation()
-          onToggleLike(currentStory)
-        }}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="26"
-          height="26"
-          fill={isLiked ? '#e74c3c' : 'none'}
-          stroke={isLiked ? '#e74c3c' : '#ffffff'}
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      {!currentStory.isUploading && (
+        <button
+          type="button"
+          className={`story-like-btn ${isLiked ? 'liked' : ''}`}
+          aria-label="Like story"
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleLike(currentStory)
+          }}
         >
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            width="26"
+            height="26"
+            fill={isLiked ? '#e74c3c' : 'none'}
+            stroke={isLiked ? '#e74c3c' : '#ffffff'}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+          </svg>
+        </button>
+      )}
+      {/* Delete confirmation modal */}
+      {confirmDelete && (
+        <div
+          className="story-confirm-backdrop"
+          onClick={(e) => {
+            e.stopPropagation()
+            setConfirmDelete(false)
+            setPaused(false)
+          }}
+        >
+          <div className="story-confirm-card" onClick={(e) => e.stopPropagation()}>
+            <h4>Delete story?</h4>
+            <p>Are you sure you want to delete this story?</p>
+            <div className="story-confirm-actions">
+              <button
+                type="button"
+                className="story-confirm-cancel"
+                onClick={() => {
+                  setConfirmDelete(false)
+                  setPaused(false)
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="story-confirm-delete"
+                onClick={() => {
+                  setConfirmDelete(false)
+                  setPaused(false)
+                  onDeleteStory?.(currentStory.id)
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

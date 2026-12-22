@@ -8,34 +8,110 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://dlbeywpyjdhyn
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRsYmV5d3B5amRoeW5mbG1xdmdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTgzNTIsImV4cCI6MjExMDMzNDM1Mn0.7Jiz5RJ_PjTVm4EvgDfShJoaWM6r90LCvUR-mvDxJ4k'
 
 /**
- * Upload image or video to Cloudinary unsigned preset and return direct multi-CDN secure_url.
+ * Generate a small low-quality JPEG thumbnail (max 240px wide, quality 0.45)
+ * from a video or image File so it can be shown immediately while uploading
+ * and saved to `stories.thumb_url`.
  */
-export async function uploadStoryMedia(file) {
-  const formData = new FormData()
-  formData.append('file', file)
-  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET)
+export function generateLowQualityThumbnail(file) {
+  return new Promise((resolve) => {
+    const isVideo = file.type.startsWith('video/')
+    const objectUrl = URL.createObjectURL(file)
 
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`,
-    { method: 'POST', body: formData }
-  )
+    const drawToCanvas = (source, width, height) => {
+      const maxW = 240
+      const scale = width > maxW ? maxW / width : 1
+      const w = Math.max(1, Math.round(width * scale))
+      const h = Math.max(1, Math.round(height * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(source, 0, 0, w, h)
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.45)
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(objectUrl)
+          resolve({ dataUrl, blob })
+        },
+        'image/jpeg',
+        0.45
+      )
+    }
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => 'Upload failed')
-    throw new Error(errText || 'Cloudinary upload failed')
-  }
+    if (isVideo) {
+      const video = document.createElement('video')
+      video.preload = 'metadata'
+      video.muted = true
+      video.playsInline = true
+      video.src = objectUrl
+      video.onloadeddata = () => {
+        video.currentTime = Math.min(0.2, video.duration || 0)
+      }
+      video.onseeked = () => {
+        drawToCanvas(video, video.videoWidth || 240, video.videoHeight || 426)
+      }
+      video.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+        resolve({ dataUrl: null, blob: null })
+      }
+    } else {
+      const img = new Image()
+      img.onload = () => drawToCanvas(img, img.naturalWidth || 240, img.naturalHeight || 240)
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+        resolve({ dataUrl: null, blob: null })
+      }
+      img.src = objectUrl
+    }
+  })
+}
 
-  const data = await res.json()
-  return {
-    secureUrl: data.secure_url,
-    mediaType: data.resource_type === 'video' ? 'video' : 'image',
-  }
+/**
+ * Upload image or video to Cloudinary unsigned preset with progress callback
+ * and return direct multi-CDN secure_url.
+ */
+export function uploadStoryMedia(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET)
+
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`)
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && typeof onProgress === 'function') {
+        const pct = Math.min(99, Math.round((e.loaded / e.total) * 100))
+        onProgress(pct)
+      }
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const data = JSON.parse(xhr.responseText)
+          if (typeof onProgress === 'function') onProgress(100)
+          resolve({
+            secureUrl: data.secure_url,
+            mediaType: data.resource_type === 'video' ? 'video' : 'image',
+          })
+        } catch {
+          reject(new Error('Invalid Cloudinary response'))
+        }
+      } else {
+        reject(new Error(xhr.responseText || 'Cloudinary upload failed'))
+      }
+    }
+
+    xhr.onerror = () => reject(new Error('Network error during upload'))
+    xhr.send(formData)
+  })
 }
 
 /**
  * Insert a new story row with 24-hour expiration.
  */
-export async function createStory({ userId, mediaUrl, mediaType }) {
+export async function createStory({ userId, mediaUrl, mediaType, thumbUrl = null }) {
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
   const { data, error } = await supabase
     .from('stories')
@@ -43,6 +119,7 @@ export async function createStory({ userId, mediaUrl, mediaType }) {
       user_id: userId,
       media_url: mediaUrl,
       media_type: mediaType,
+      thumb_url: thumbUrl,
       expires_at: expiresAt,
     })
     .select(`
@@ -50,6 +127,7 @@ export async function createStory({ userId, mediaUrl, mediaType }) {
       user_id,
       media_url,
       media_type,
+      thumb_url,
       created_at,
       expires_at,
       author:profiles!stories_user_id_fkey (
@@ -94,6 +172,7 @@ export async function fetchActiveStories({ useEdgeCache = true } = {}) {
       user_id,
       media_url,
       media_type,
+      thumb_url,
       created_at,
       expires_at,
       author:profiles!stories_user_id_fkey (
@@ -142,6 +221,18 @@ export async function markStorySeen(storyId, viewerId) {
       { story_id: storyId, viewer_id: viewerId, viewed_at: new Date().toISOString() },
       { onConflict: 'story_id,viewer_id' }
     )
+}
+
+/**
+ * Delete a story owned by the current user.
+ */
+export async function deleteStory(storyId) {
+  if (!storyId) return
+  const { error } = await supabase
+    .from('stories')
+    .delete()
+    .eq('id', storyId)
+  if (error) throw error
 }
 
 /**
