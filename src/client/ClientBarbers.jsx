@@ -1,17 +1,63 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
 import { useLang } from '../context/LanguageContext'
+import { useAuth } from '../context/AuthContext'
 import BarberProfileViewModal from './BarberProfileViewModal'
 import { ClientBarbersSkeleton } from '../components/ClientSkeletons'
+import Toast from '../components/Toast'
+import AddStorySheet from './AddStorySheet'
+import StoryViewerModal from './StoryViewerModal'
+import {
+  uploadStoryMedia,
+  createStory,
+  fetchActiveStories,
+  fetchUserStoryStates,
+  markStorySeen,
+  toggleStoryLike,
+} from '../lib/storiesService'
 
 export default function ClientBarbers({ user, onNavigateTab }) {
   const { t } = useLang()
+  const { user: authUser } = useAuth()
+  const currentUser = authUser || user
+
   const [barbers, setBarbers] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedBarber, setSelectedBarber] = useState(null)
 
-  useEffect(() => { fetchBarbers() }, [])
+  // Stories state
+  const [stories, setStories] = useState([])
+  const [seenIds, setSeenIds] = useState(() => new Set())
+  const [likedIds, setLikedIds] = useState(() => new Set())
+  const [uploadingStory, setUploadingStory] = useState(false)
+  const [addSheetOpen, setAddSheetOpen] = useState(false)
+  const [viewerState, setViewerState] = useState(null) // { groups, initialGroupIndex }
+  const [toast, setToast] = useState(null)
+
+  const loadStories = useCallback(async (useEdgeCache = true) => {
+    try {
+      const [activeStories, userStates] = await Promise.all([
+        fetchActiveStories({ useEdgeCache }),
+        fetchUserStoryStates(currentUser?.id),
+      ])
+      setStories(activeStories)
+      setSeenIds(userStates.seenIds)
+      setLikedIds(userStates.likedIds)
+    } catch (err) {
+      console.warn('[Stories] Failed to load:', err)
+    }
+  }, [currentUser?.id])
+
+  useEffect(() => {
+    fetchBarbers()
+    loadStories(true)
+  }, [loadStories])
+
+  // Realtime subscriptions for stories, views, and likes
+  useRealtime('stories', {}, () => loadStories(false))
+  useRealtime('story_views', {}, () => loadStories(false))
+  useRealtime('story_likes', {}, () => loadStories(false))
 
   // No filter — row-level realtime filters require replica identity
   // Refetch on any profile change (rating trigger updates profiles.rating_avg)
@@ -34,10 +80,180 @@ export default function ClientBarbers({ user, onNavigateTab }) {
     setLoading(false)
   }
 
+  // Group stories by user and sort unseen first
+  const { myStories, myAllSeen, otherGroups } = useMemo(() => {
+    const byUser = new Map()
+    for (const s of stories) {
+      const uid = s.user_id
+      if (!byUser.has(uid)) {
+        byUser.set(uid, {
+          userId: uid,
+          name: s.author?.name || 'User',
+          avatar_url: s.author?.avatar_url || null,
+          stories: [],
+        })
+      }
+      byUser.get(uid).stories.push(s)
+    }
+
+    const mine = currentUser?.id ? byUser.get(currentUser.id)?.stories || [] : []
+    const mineSeen = mine.length > 0 && mine.every((s) => seenIds.has(s.id))
+
+    const others = []
+    for (const [uid, group] of byUser.entries()) {
+      if (uid === currentUser?.id) continue
+      const allSeen = group.stories.every((s) => seenIds.has(s.id))
+      others.push({ ...group, allSeen })
+    }
+
+    // Unseen stories first, followed by seen stories
+    others.sort((a, b) => Number(a.allSeen) - Number(b.allSeen))
+
+    return { myStories: mine, myAllSeen: mineSeen, otherGroups: others }
+  }, [stories, seenIds, currentUser?.id])
+
+  async function handleStoryFileSelected(file) {
+    if (!currentUser?.id) return
+    setUploadingStory(true)
+    setToast({ msg: 'Uploading...', type: 'warning', duration: 15000 })
+
+    try {
+      const { secureUrl, mediaType } = await uploadStoryMedia(file)
+      await createStory({
+        userId: currentUser.id,
+        mediaUrl: secureUrl,
+        mediaType,
+      })
+      setToast({ msg: 'Story uploaded', type: 'success', duration: 3000 })
+      await loadStories(false)
+    } catch (err) {
+      console.error('[Stories] Upload error:', err)
+      setToast({ msg: err?.message || 'Upload failed', type: 'error', duration: 4000 })
+    } finally {
+      setUploadingStory(false)
+    }
+  }
+
+  const handleMarkSeen = useCallback(
+    async (storyId) => {
+      if (!currentUser?.id || seenIds.has(storyId)) return
+      setSeenIds((prev) => new Set(prev).add(storyId))
+      await markStorySeen(storyId, currentUser.id)
+    },
+    [currentUser?.id, seenIds]
+  )
+
+  const handleToggleLike = useCallback(
+    async (story) => {
+      if (!currentUser?.id || !story?.id) return
+      const currentlyLiked = likedIds.has(story.id)
+      setLikedIds((prev) => {
+        const next = new Set(prev)
+        if (currentlyLiked) next.delete(story.id)
+        else next.add(story.id)
+        return next
+      })
+      try {
+        await toggleStoryLike({
+          storyId: story.id,
+          userId: currentUser.id,
+          currentlyLiked,
+          storyOwnerId: story.user_id,
+          likerName: currentUser.name,
+        })
+      } catch (err) {
+        console.warn('[Stories] Like toggle failed:', err)
+      }
+    },
+    [currentUser?.id, currentUser?.name, likedIds]
+  )
+
+  function openMyStory() {
+    if (myStories.length === 0) {
+      setAddSheetOpen(true)
+      return
+    }
+    const myGroup = {
+      userId: currentUser.id,
+      name: currentUser.name || 'Your story',
+      avatar_url: currentUser.avatar_url || null,
+      stories: myStories,
+    }
+    setViewerState({ groups: [myGroup, ...otherGroups], initialGroupIndex: 0 })
+  }
+
+  function openOtherStory(idx) {
+    setViewerState({ groups: otherGroups, initialGroupIndex: idx })
+  }
+
   if (loading) return <ClientBarbersSkeleton />
+
+  const myRingClass = uploadingStory
+    ? 'ring-uploading'
+    : myStories.length === 0
+      ? 'ring-none'
+      : myAllSeen
+        ? 'ring-seen'
+        : 'ring-unseen'
 
   return (
     <div className="cb-page">
+      {/* ── Stories Bar ── */}
+      <div className="stories-section">
+        <div className="stories-header">
+          <span className="stories-title">Top cuts of the week</span>
+        </div>
+        <div className="stories-bar">
+          {/* Your Story Avatar */}
+          <div className="story-item" onClick={openMyStory}>
+            <div className={`story-ring ${myRingClass}`}>
+              <div className="story-avatar">
+                {currentUser?.avatar_url ? (
+                  <img src={currentUser.avatar_url} alt="Your story" />
+                ) : (
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                )}
+              </div>
+              <button
+                type="button"
+                className="story-add-badge"
+                aria-label="Add story"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setAddSheetOpen(true)
+                }}
+              >
+                +
+              </button>
+            </div>
+            <span className="story-label">Your story</span>
+          </div>
+
+          {/* Other Users' Stories (unseen first, then seen) */}
+          {otherGroups.map((group, idx) => (
+            <div
+              key={group.userId}
+              className="story-item"
+              onClick={() => openOtherStory(idx)}
+            >
+              <div className={`story-ring ${group.allSeen ? 'ring-seen' : 'ring-unseen'}`}>
+                <div className="story-avatar">
+                  {group.avatar_url ? (
+                    <img src={group.avatar_url} alt={group.name} />
+                  ) : (
+                    <span>{group.name?.[0]?.toUpperCase() || 'U'}</span>
+                  )}
+                </div>
+              </div>
+              <span className="story-label">{group.name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="cb-header">
         <h2 className="cb-title">{t('barbersTitle')}</h2>
         <p className="cb-sub">{t('barbersSub')}</p>
@@ -61,6 +277,32 @@ export default function ClientBarbers({ user, onNavigateTab }) {
           currentUserId={user?.id}
           user={user}
           onNavigateTab={onNavigateTab}
+        />
+      )}
+
+      <AddStorySheet
+        open={addSheetOpen}
+        onClose={() => setAddSheetOpen(false)}
+        onFileSelected={handleStoryFileSelected}
+      />
+
+      {viewerState && (
+        <StoryViewerModal
+          groups={viewerState.groups}
+          initialGroupIndex={viewerState.initialGroupIndex}
+          likedIds={likedIds}
+          onMarkSeen={handleMarkSeen}
+          onToggleLike={handleToggleLike}
+          onClose={() => setViewerState(null)}
+        />
+      )}
+
+      {toast && (
+        <Toast
+          msg={toast.msg}
+          type={toast.type}
+          duration={toast.duration}
+          onDone={() => setToast(null)}
         />
       )}
     </div>

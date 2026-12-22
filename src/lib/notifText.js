@@ -52,6 +52,14 @@ export async function ratingRequestText(clientId, barberName) {
     : { title: 'كيف كانت تجربتك؟ ⭐', body: `قيّم جلستك مع ${barberName || 'الحلاق'}` }
 }
 
+export async function storyLikeText(ownerId, likerName) {
+  const lang = await getClientLang(ownerId)
+  const name = likerName || (lang === 'en' ? 'Someone' : 'شخص ما')
+  return lang === 'en'
+    ? { title: 'Story Liked ❤️', body: `${name} liked your story.` }
+    : { title: 'إعجاب بقصتك ❤️', body: `أعجب ${name} بقصتك.` }
+}
+
 export async function barberQueueJoinText(barberId, clientName, othersCount = 0) {
   const lang = await getClientLang(barberId)
   const name = clientName || (lang === 'en' ? 'A client' : 'عميل')
