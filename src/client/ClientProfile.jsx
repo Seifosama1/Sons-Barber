@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLang } from '../context/LanguageContext'
 import { supabase } from '../lib/supabase'
@@ -7,6 +7,14 @@ import { serviceUpdate, serviceSelect } from '../lib/serviceDb'
 import { notifyRescheduleRequest } from '../lib/usePushNotifications'
 import Toast from '../components/Toast'
 import { ClientProfileSkeleton } from '../components/ClientSkeletons'
+import StoryViewerModal from './StoryViewerModal'
+import {
+  fetchActiveStories,
+  fetchUserStoryStates,
+  markStorySeen,
+  toggleStoryLike,
+  deleteStory,
+} from '../lib/storiesService'
 
 export default function ClientProfile({ user, onOpenSettings }) {
   const { t, lang } = useLang()
