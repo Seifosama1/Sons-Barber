@@ -356,7 +356,7 @@ export default function BarberScheduleTab({ user }) {
                 {/* Client Details */}
                 <div className="bs-appt-info" style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span className="bs-appt-name">{getClientDisplayName(barberId, a.client_id, a.client?.name || 'عميل')}</span>
+                    <span className="bs-appt-name">{getClientDisplayName(user?.id, a.client_id, a.client?.name || 'عميل')}</span>
                     <span
                       style={{
                         fontSize: '0.64rem',
@@ -526,7 +526,7 @@ export default function BarberScheduleTab({ user }) {
               ⏰ {lang === 'ar' ? 'طلب إعادة جدولة' : 'Reschedule Request'}
             </div>
             <div style={{ background: '#161616', border: '1px solid #2a2a2a', borderRadius: 14, padding: '0.9rem 1rem', marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.86rem' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{getClientDisplayName(barberId, selectedAppt.client_id, selectedAppt.client?.name || (lang === 'ar' ? 'عميل' : 'Client'))}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{getClientDisplayName(user?.id, selectedAppt.client_id, selectedAppt.client?.name || (lang === 'ar' ? 'عميل' : 'Client'))}</div>
               {formatApptServices(selectedAppt) && <div style={{ color: '#aaa', fontSize: '0.8rem' }}>{formatApptServices(selectedAppt)}</div>}
               <div style={{ marginTop: 4 }}>{lang === 'ar' ? 'من:' : 'From:'} <strong dir="ltr">{formatApptTimeBarber(selectedAppt.scheduled_at, lang)}</strong></div>
               <div>{lang === 'ar' ? 'إلى:' : 'To:'} <strong dir="ltr" style={{ color: 'var(--gold, #c9a84c)' }}>{formatApptTimeBarber(selectedAppt.rescheduled_at, lang)}</strong></div>
@@ -755,7 +755,7 @@ export default function BarberScheduleTab({ user }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', background: '#111', border: '1px solid #222', borderRadius: 14, padding: '0.9rem', marginBottom: '1rem', fontSize: '0.88rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#888' }}>Client</span>
-                <span style={{ color: '#fff', fontWeight: 700 }}>{getClientDisplayName(barberId, viewingPendingAppt.client_id, viewingPendingAppt.client?.name || 'Client')}</span>
+                <span style={{ color: '#fff', fontWeight: 700 }}>{getClientDisplayName(user?.id, viewingPendingAppt.client_id, viewingPendingAppt.client?.name || 'Client')}</span>
               </div>
               {viewingPendingAppt.client?.phone && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
