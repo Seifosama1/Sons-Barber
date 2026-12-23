@@ -14,6 +14,12 @@ export function getAliasMap(userId) {
   }
 }
 
+export function getClientDisplayName(userId, clientId, fallbackName = 'Client') {
+  if (!clientId) return fallbackName
+  const alias = getAliasMap(userId)[clientId]
+  return alias || fallbackName
+}
+
 function saveAlias(userId, clientId, aliasName) {
   const map = getAliasMap(userId)
   if (aliasName) {
@@ -71,7 +77,6 @@ export default function ClientsTab() {
     setClients((data || []).map(c => ({
       ...c,
       name: aliases[c.id] || c.name,
-      ...c,
       _lastVisit: visitMap[c.id]?.lastVisit || null,
       _visitCount: visitMap[c.id]?.count || 0,
     })))

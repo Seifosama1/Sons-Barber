@@ -5,6 +5,7 @@ import { useRealtime } from '../lib/useRealtime'
 import ServicesSection from '../admin/ServicesSection'
 import { useLang } from '../context/LanguageContext'
 import { BarberHomeSkeleton } from '../components/ClientSkeletons'
+import { getClientDisplayName } from '../admin/ClientsTab'
 
 export default function BarberHomeTab({ user, onNavigateTab }) {
   const { t, lang } = useLang()
@@ -382,7 +383,7 @@ export default function BarberHomeTab({ user, onNavigateTab }) {
                       )}
                     </div>
                     <span className="bh-rating-client-name">
-                      {r.client?.name || 'عميل'}
+                      {getClientDisplayName(user?.id, r.client_id, r.client?.name || 'عميل')}
                     </span>
                   </div>
                   <div className="bh-rating-stars-row">
