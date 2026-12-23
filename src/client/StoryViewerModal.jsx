@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { fetchStoryInsights } from '../lib/storiesService'
 
 const IMAGE_DURATION_MS = 5000
 
@@ -19,6 +20,8 @@ export default function StoryViewerModal({
   const [paused, setPaused] = useState(false)
   const [muted, setMuted] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [viewersOpen, setViewersOpen] = useState(false)
+  const [insights, setInsights] = useState({ viewers: [], viewsCount: 0, likesCount: 0 })
 
   const videoRef = useRef(null)
   const holdTimerRef = useRef(null)
@@ -31,8 +34,13 @@ export default function StoryViewerModal({
   useEffect(() => {
     if (currentStory?.id && !currentStory.isUploading) {
       onMarkSeen(currentStory.id)
+      if (currentUserId && currentGroup?.userId === currentUserId) {
+        fetchStoryInsights(currentStory.id)
+          .then(setInsights)
+          .catch(() => {})
+      }
     }
-  }, [currentStory?.id, currentStory?.isUploading, onMarkSeen])
+  }, [currentStory?.id, currentStory?.isUploading, currentUserId, currentGroup?.userId, onMarkSeen])
 
   const goNext = useCallback(() => {
     if (!currentGroup) {
@@ -273,6 +281,29 @@ export default function StoryViewerModal({
         )}
       </div>
 
+      {/* Bottom-left Viewers button (for story owner) */}
+      {currentUserId && currentGroup.userId === currentUserId && !currentStory.isUploading && (
+        <button
+          type="button"
+          className="story-viewers-btn"
+          aria-label="Story viewers"
+          onClick={(e) => {
+            e.stopPropagation()
+            setPaused(true)
+            setViewersOpen(true)
+            fetchStoryInsights(currentStory.id)
+              .then(setInsights)
+              .catch(() => {})
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>{insights.viewsCount}</span>
+        </button>
+      )}
+
       {/* Bottom-right Like button */}
       {!currentStory.isUploading && (
         <button
@@ -298,6 +329,61 @@ export default function StoryViewerModal({
           </svg>
         </button>
       )}
+      {/* Viewers bottom sheet */}
+      {viewersOpen && (
+        <div
+          className="story-viewers-backdrop"
+          onClick={(e) => {
+            e.stopPropagation()
+            setViewersOpen(false)
+            setPaused(false)
+          }}
+        >
+          <div className="story-viewers-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="story-sheet-handle" />
+            <div className="story-viewers-stats">
+              <div className="story-viewers-stat">
+                <span>{insights.viewsCount}</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </div>
+              <div className="story-viewers-stat">
+                <span>{insights.likesCount}</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="#e74c3c" stroke="#e74c3c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+              </div>
+            </div>
+
+            <div className="story-viewers-list">
+              {insights.viewers.length === 0 ? (
+                <p className="story-viewers-empty">No viewers yet</p>
+              ) : (
+                insights.viewers.map((v) => (
+                  <div key={v.id} className="story-viewer-row">
+                    <div className="story-viewer-row-avatar">
+                      {v.avatar_url ? (
+                        <img src={v.avatar_url} alt={v.name} />
+                      ) : (
+                        <span>{v.name[0]?.toUpperCase() || 'U'}</span>
+                      )}
+                    </div>
+                    <span className="story-viewer-row-name">{v.name}</span>
+                    {v.liked && (
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="#e74c3c" stroke="#e74c3c" strokeWidth="2">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                      </svg>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Delete confirmation modal */}
       {confirmDelete && (
         <div

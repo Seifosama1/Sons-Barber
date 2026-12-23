@@ -236,6 +236,56 @@ export async function deleteStory(storyId) {
 }
 
 /**
+ * Fetch viewers and likes count for a story (respecting RLS).
+ */
+export async function fetchStoryInsights(storyId) {
+  if (!storyId) return { viewers: [], viewsCount: 0, likesCount: 0 }
+
+  const [viewsRes, likesRes] = await Promise.all([
+    supabase
+      .from('story_views')
+      .select('viewer_id, viewed_at')
+      .eq('story_id', storyId)
+      .order('viewed_at', { ascending: false }),
+    supabase
+      .from('story_likes')
+      .select('user_id')
+      .eq('story_id', storyId),
+  ])
+
+  const views = viewsRes.data || []
+  const likes = likesRes.data || []
+  const likedSet = new Set(likes.map((l) => l.user_id))
+
+  const viewerIds = [...new Set(views.map((v) => v.viewer_id).filter(Boolean))]
+  let profileMap = new Map()
+  if (viewerIds.length > 0) {
+    const { data: profilesData } = await supabaseAdmin
+      .from('profiles')
+      .select('id, name, avatar_url')
+      .in('id', viewerIds)
+    profileMap = new Map((profilesData || []).map((p) => [p.id, p]))
+  }
+
+  const viewers = views.map((v) => {
+    const p = profileMap.get(v.viewer_id)
+    return {
+      id: v.viewer_id,
+      name: p?.name || 'User',
+      avatar_url: p?.avatar_url || null,
+      viewed_at: v.viewed_at,
+      liked: likedSet.has(v.viewer_id),
+    }
+  })
+
+  return {
+    viewers,
+    viewsCount: viewers.length,
+    likesCount: likes.length,
+  }
+}
+
+/**
  * Toggle like on a story and notify the story owner on new like.
  */
 export async function toggleStoryLike({
