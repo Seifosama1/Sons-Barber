@@ -17,6 +17,31 @@ export default function ClientProfile({ user, onOpenSettings }) {
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const avatarFileRef = useRef(null)
 
+  // Own stories state
+  const [myStories, setMyStories] = useState([])
+  const [seenIds, setSeenIds] = useState(() => new Set())
+  const [likedIds, setLikedIds] = useState(() => new Set())
+  const [storyViewerOpen, setStoryViewerOpen] = useState(false)
+
+  const loadMyStories = useCallback(async () => {
+    if (!user?.id) return
+    try {
+      const [allStories, states] = await Promise.all([
+        fetchActiveStories({ useEdgeCache: false }),
+        fetchUserStoryStates(user.id),
+      ])
+      setMyStories(allStories.filter((s) => s.user_id === user.id))
+      setSeenIds(states.seenIds)
+      setLikedIds(states.likedIds)
+    } catch {
+      // ignore
+    }
+  }, [user?.id])
+
+  useEffect(() => {
+    loadMyStories()
+  }, [loadMyStories])
+
   // Loyalty + sessions state
   const [recentSessions, setRecentSessions]   = useState([])
   const [showAllSessions, setShowAllSessions] = useState(false)
@@ -216,12 +241,27 @@ export default function ClientProfile({ user, onOpenSettings }) {
       {/* ── Hero ── */}
       <div className="cp-hero">
         <div className="bp-avatar-wrap">
-          <div className="cp-avatar" onClick={() => setShowAvatarModal(true)} style={{ cursor: 'pointer', overflow: 'hidden' }}>
-            {avatarUrl ? (
-              <img src={avatarUrl} alt={user?.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : initial}
+          <div
+            className={`story-ring ${
+              myStories.length === 0
+                ? 'ring-none'
+                : myStories.every((s) => seenIds.has(s.id))
+                  ? 'ring-seen'
+                  : 'ring-unseen'
+            }`}
+            style={{ width: 88, height: 88, cursor: 'pointer' }}
+            onClick={() => {
+              if (myStories.length > 0) setStoryViewerOpen(true)
+              else setShowAvatarModal(true)
+            }}
+          >
+            <div className="cp-avatar" style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={user?.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : initial}
+            </div>
           </div>
-          <button className="bp-avatar-add-btn" onClick={() => avatarFileRef.current?.click()} title="تغيير الصورة">+</button>
+          <button className="bp-avatar-add-btn" onClick={() => setShowAvatarModal(true)} title="تغيير أو حذف الصورة">+</button>
           <input type="file" ref={avatarFileRef} style={{ display: 'none' }} accept="image/*" onChange={handleAvatarChange} />
         </div>
         <div className="cp-name">{user?.name}</div>
@@ -379,6 +419,51 @@ export default function ClientProfile({ user, onOpenSettings }) {
             })}
           </div>
         </section>
+      )}
+
+      {storyViewerOpen && myStories.length > 0 && (
+        <StoryViewerModal
+          groups={[
+            {
+              userId: user.id,
+              name: user.name || 'Your story',
+              avatar_url: avatarUrl || null,
+              stories: myStories,
+            },
+          ]}
+          initialGroupIndex={0}
+          currentUserId={user?.id}
+          likedIds={likedIds}
+          onMarkSeen={async (storyId) => {
+            if (!user?.id || seenIds.has(storyId)) return
+            setSeenIds((prev) => new Set(prev).add(storyId))
+            await markStorySeen(storyId, user.id)
+          }}
+          onToggleLike={async (story) => {
+            if (!user?.id || !story?.id) return
+            const currentlyLiked = likedIds.has(story.id)
+            setLikedIds((prev) => {
+              const next = new Set(prev)
+              if (currentlyLiked) next.delete(story.id)
+              else next.add(story.id)
+              return next
+            })
+            await toggleStoryLike({
+              storyId: story.id,
+              userId: user.id,
+              currentlyLiked,
+              storyOwnerId: story.user_id,
+              likerName: user.name,
+            })
+          }}
+          onDeleteStory={async (storyId) => {
+            await deleteStory(storyId)
+            setStoryViewerOpen(false)
+            setToast({ msg: 'Story deleted', type: 'success' })
+            loadMyStories()
+          }}
+          onClose={() => setStoryViewerOpen(false)}
+        />
       )}
 
       {/* ── Avatar Modal ── */}
