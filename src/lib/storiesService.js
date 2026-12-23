@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { supabase, supabaseAdmin } from './supabase'
 import { notifyClientPush } from './usePushNotifications'
 import { storyLikeText } from './notifText'
 
@@ -167,25 +167,25 @@ export async function fetchActiveStories({ useEdgeCache = false } = {}) {
   const nowIso = new Date().toISOString()
   const { data, error } = await supabase
     .from('stories')
-    .select(`
-      id,
-      user_id,
-      media_url,
-      media_type,
-      thumb_url,
-      created_at,
-      expires_at,
-      author:profiles!stories_user_id_fkey (
-        id,
-        name,
-        avatar_url
-      )
-    `)
+    .select('id, user_id, media_url, media_type, thumb_url, created_at, expires_at')
     .gt('expires_at', nowIso)
     .order('created_at', { ascending: false })
 
   if (error) throw error
-  return data || []
+  const stories = data || []
+  if (stories.length === 0) return []
+
+  const userIds = [...new Set(stories.map((s) => s.user_id).filter(Boolean))]
+  const { data: profilesData } = await supabaseAdmin
+    .from('profiles')
+    .select('id, name, avatar_url')
+    .in('id', userIds)
+
+  const profileMap = new Map((profilesData || []).map((p) => [p.id, p]))
+  return stories.map((s) => ({
+    ...s,
+    author: profileMap.get(s.user_id) || null,
+  }))
 }
 
 /**
