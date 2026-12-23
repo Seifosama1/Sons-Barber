@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { serviceSelect, serviceUpdate, serviceInsert } from '../lib/serviceDb'
+import { getAliasMap } from '../admin/ClientsTab'
 import { queueTurnText, queueUpdateText, queueNextTurnText, waitlistApprovedText, waitlistRejectedText } from '../lib/notifText'
 import PinchZoomImage from '../components/PinchZoomImage'
 import { useRealtime } from '../lib/useRealtime'
@@ -254,6 +255,8 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
 
   const displayName = (entry) => {
     if (!entry) return 'Client'
+    const alias = entry.client_id ? getAliasMap(barberId)[entry.client_id] : null
+    if (alias) return alias
     // 1. If real name from profile exists
     if (entry?.profiles?.name) return entry.profiles.name
     // 2. If walk-in name exists (and isn't the internal marker)

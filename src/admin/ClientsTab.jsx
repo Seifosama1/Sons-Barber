@@ -6,7 +6,7 @@ import { useConfirm } from '../context/ConfirmContext'
 import { useLang } from '../context/LanguageContext'
 import { useAuth } from '../context/AuthContext'
 
-function getAliasMap(userId) {
+export function getAliasMap(userId) {
   try {
     return JSON.parse(localStorage.getItem(`client_aliases_${userId || 'default'}`) || '{}')
   } catch {
