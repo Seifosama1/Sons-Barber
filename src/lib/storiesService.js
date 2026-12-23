@@ -145,8 +145,8 @@ export async function createStory({ userId, mediaUrl, mediaType, thumbUrl = null
 /**
  * Fetch active (non-expired) stories, preferring the edge-cached stories-feed function.
  */
-export async function fetchActiveStories({ useEdgeCache = true } = {}) {
-  if (useEdgeCache) {
+export async function fetchActiveStories({ useEdgeCache = false } = {}) {
+  if (useEdgeCache && import.meta.env.VITE_ENABLE_STORIES_EDGE_CACHE === 'true') {
     try {
       const res = await fetch(`${SUPABASE_URL}/functions/v1/stories-feed`, {
         headers: {
