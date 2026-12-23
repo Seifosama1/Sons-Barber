@@ -255,7 +255,7 @@ export default function BarberQueueTab({ user, initialOpenAdd, onResetInitialOpe
 
   const displayName = (entry) => {
     if (!entry) return 'Client'
-    const alias = entry.client_id ? getAliasMap(barberId)[entry.client_id] : null
+    const alias = entry.client_id ? getAliasMap(user?.id)[entry.client_id] : null
     if (alias) return alias
     // 1. If real name from profile exists
     if (entry?.profiles?.name) return entry.profiles.name
